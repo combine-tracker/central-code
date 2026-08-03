@@ -1,0 +1,238 @@
+{
+  "entities": {
+    "Series": {
+      "title": "Series",
+      "description": "Book series collections",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "characterName": { "type": "string" },
+        "description": { "type": "string" },
+        "avatar": { "type": "string" },
+        "coverImage": { "type": "string" }
+      },
+      "required": ["id", "name"]
+    },
+    "Themes": {
+      "title": "Themes",
+      "description": "Book theme categories",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "icon": { "type": "string" },
+        "description": { "type": "string" },
+        "coverImage": { "type": "string" }
+      },
+      "required": ["id", "name"]
+    },
+    "ProductTypes": {
+      "title": "ProductTypes",
+      "description": "Types of digital publishing products",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "icon": { "type": "string" }
+      },
+      "required": ["id", "name"]
+    },
+    "Bundles": {
+      "title": "Bundles",
+      "description": "Bundles of digital publishing products",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "coverImage": { "type": "string" },
+        "series": { "type": "string" },
+        "theme": { "type": "string" },
+        "productIds": { "type": "array", "items": { "type": "string" } },
+        "isFavorite": { "type": "boolean" },
+        "isArchived": { "type": "boolean" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "name"]
+    },
+    "Products": {
+      "title": "Products",
+      "description": "Individual book or digital product items",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "author": { "type": "string" },
+        "productType": { "type": "string" },
+        "category": { "type": "string" },
+        "collection": { "type": "string" },
+        "theme": { "type": "string" },
+        "series": { "type": "string" },
+        "ageRange": { "type": "string" },
+        "ageGroup": { "type": "string" },
+        "status": { "type": "string" },
+        "pageCount": { "type": "number" },
+        "pages": { "type": "number" },
+        "trimSize": { "type": "string" },
+        "price": { "type": "number" },
+        "language": { "type": "string" },
+        "volume": { "type": "string" },
+        "isbn": { "type": "string" },
+        "description": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "coverImage": { "type": "string" },
+        "files": { "type": "object" },
+        "aiPrompt": { "type": "string" },
+        "prompts": { "type": "object" },
+        "notes": { "type": "string" },
+        "platforms": { "type": "array", "items": { "type": "string" } },
+        "progress": { "type": "object" },
+        "isFavorite": { "type": "boolean" },
+        "isArchived": { "type": "boolean" },
+        "lastOpenedAt": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "title"]
+    },
+    "Assets": {
+      "title": "Assets",
+      "description": "Asset items in asset library",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "description": { "type": "string" },
+        "previewUrl": { "type": "string" },
+        "paletteColors": { "type": "array", "items": { "type": "string" } },
+        "sourceFolder": { "type": "string" },
+        "relatedProducts": { "type": "array", "items": { "type": "string" } },
+        "relatedSeries": { "type": "array", "items": { "type": "string" } },
+        "relatedThemes": { "type": "array", "items": { "type": "string" } },
+        "attachments": { "type": "array" },
+        "notes": { "type": "string" },
+        "usageCount": { "type": "number" },
+        "isFavorite": { "type": "boolean" },
+        "isArchived": { "type": "boolean" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "title", "category"]
+    },
+    "Prompts": {
+      "title": "Prompts",
+      "description": "Prompts in prompt vault",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "description": { "type": "string" },
+        "promptText": { "type": "string" },
+        "exampleOutput": { "type": "string" },
+        "relatedSeries": { "type": "array", "items": { "type": "string" } },
+        "relatedTheme": { "type": "string" },
+        "relatedProductType": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "versionHistory": { "type": "array" },
+        "status": { "type": "string" },
+        "notes": { "type": "string" },
+        "isFavorite": { "type": "boolean" },
+        "isArchived": { "type": "boolean" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "title", "category"]
+    },
+    "Favorites": {
+      "title": "Favorites",
+      "description": "User favorite entries",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "itemType": { "type": "string" },
+        "itemId": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "itemType", "itemId"]
+    },
+    "Archive": {
+      "title": "Archive",
+      "description": "Archived entries",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "itemType": { "type": "string" },
+        "itemId": { "type": "string" },
+        "archivedAt": { "type": "string" }
+      },
+      "required": ["id", "itemType", "itemId"]
+    },
+    "Settings": {
+      "title": "Settings",
+      "description": "Application settings and configurations",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "key": { "type": "string" },
+        "value": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "key"]
+    },
+    "DigitalResources": {
+      "title": "DigitalResources",
+      "description": "AI tools directory entries and prompts",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "officialWebsite": { "type": "string" },
+        "category": { "type": "string" },
+        "description": { "type": "object" },
+        "freePlanInfo": { "type": "string" },
+        "bestFeatures": { "type": "array", "items": { "type": "string" } },
+        "advantages": { "type": "array", "items": { "type": "string" } },
+        "limitations": { "type": "array", "items": { "type": "string" } },
+        "recommendedFor": { "type": "string" },
+        "examplePrompts": { "type": "object" },
+        "tipsAndBestPractices": { "type": "array", "items": { "type": "string" } },
+        "alternativeTools": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "name", "category"]
+    },
+    "PersonalVault": {
+      "title": "PersonalVault",
+      "description": "Personal ledger, credentials, SIM monitor, and document records",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "category": { "type": "string" },
+        "data": { "type": "object" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "category"]
+    }
+  },
+  "firestore": {
+    "/Series/{seriesId}": { "schema": "Series", "description": "Series collection" },
+    "/Themes/{themeId}": { "schema": "Themes", "description": "Themes collection" },
+    "/ProductTypes/{typeId}": { "schema": "ProductTypes", "description": "ProductTypes collection" },
+    "/Bundles/{bundleId}": { "schema": "Bundles", "description": "Bundles collection" },
+    "/Products/{productId}": { "schema": "Products", "description": "Products collection" },
+    "/Assets/{assetId}": { "schema": "Assets", "description": "Assets collection" },
+    "/Prompts/{promptId}": { "schema": "Prompts", "description": "Prompts collection" },
+    "/Favorites/{favoriteId}": { "schema": "Favorites", "description": "Favorites collection" },
+    "/Archive/{archiveId}": { "schema": "Archive", "description": "Archive collection" },
+    "/Settings/{settingId}": { "schema": "Settings", "description": "Settings collection" },
+    "/DigitalResources/{resourceId}": { "schema": "DigitalResources", "description": "Digital resources AI directory collection" },
+    "/PersonalVault/{vaultId}": { "schema": "PersonalVault", "description": "Personal vault records collection" }
+  }
+}

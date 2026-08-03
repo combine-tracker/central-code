@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#312e81"/>
+      <stop offset="50%" stop-color="#4f46e5"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="book" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect x="16" y="16" width="480" height="480" rx="96" fill="none" stroke="#818cf8" stroke-opacity="0.3" stroke-width="6"/>
+  <path d="M128 182 L256 86 L384 182 L360 182 L256 104 L152 182 Z" fill="#38bdf8"/>
+  <g>
+    <path d="M140 200 Q 256 220 256 360 Q 180 335 140 340 Z" fill="#ffffff"/>
+    <path d="M372 200 Q 256 220 256 360 Q 332 335 372 340 Z" fill="#f8fafc"/>
+    <path d="M256 215 L256 362" stroke="#4f46e5" stroke-width="8" stroke-linecap="round"/>
+  </g>
+  <path d="M256 150 L262 165 L277 171 L262 177 L256 192 L250 177 L235 171 L250 165 Z" fill="#fef08a"/>
+</svg>
