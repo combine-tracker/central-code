@@ -1,11 +1,9 @@
 {
-  "projectId": "still-channel-f7854",
-  "appId": "1:452278544171:web:f8175b636ac75b51bec76e",
-  "apiKey": "AIzaSyAi0b-oz4T673RCihokpXYMj0IrLG-6P88",
-  "authDomain": "still-channel-f7854.firebaseapp.com",
-  "storageBucket": "still-channel-f7854.firebasestorage.app",
-  "messagingSenderId": "452278544171",
-  "measurementId": "",
-  "oAuthClientId": "452278544171-lcrbml1f2lmdc5h0i0547v1nm6fqqeu9.apps.googleusercontent.com",
-  "recaptchaSiteKey": ""
+  "projectId": "central-code",
+  "appId": "1:516999478221:web:e874dc40142e962d77a284",
+  "apiKey": "AIzaSyALOjpvwp4AXm_FKAy86zudPSjizEVkLiA",
+  "authDomain": "central-code.firebaseapp.com",
+  "storageBucket": "central-code.firebasestorage.app",
+  "messagingSenderId": "516999478221",
+  "measurementId": "G-XSCVQZDCLZ"
 }
