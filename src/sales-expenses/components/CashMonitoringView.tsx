@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { 
   PieChart as PieChartIcon,
   Wallet, 
@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
 import { Transaction, CashMonitoringState, EWalletBankBalances, LoanRecord } from '../types';
-import { formatCurrency, saveCashMonitoringState, loadCashMonitoringState } from '../utils/storage';
+import { formatCurrency, saveCashMonitoringState, loadCashMonitoringState, subscribeCashMonitoringFromFirestore } from '../utils/storage';
 
 interface CashMonitoringViewProps {
   transactions: Transaction[];
@@ -38,6 +38,13 @@ export const CashMonitoringView: React.FC<CashMonitoringViewProps> = ({
   onShowToast,
 }) => {
   const [cashState, setCashState] = useState<CashMonitoringState>(() => loadCashMonitoringState());
+
+  useEffect(() => {
+    const unsub = subscribeCashMonitoringFromFirestore((newState) => {
+      setCashState(newState);
+    });
+    return () => unsub();
+  }, []);
 
   const currentYear = useMemo(() => new Date().getFullYear().toString(), []);
 

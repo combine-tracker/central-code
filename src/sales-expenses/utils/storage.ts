@@ -1,3 +1,6 @@
+import { doc, onSnapshot } from 'firebase/firestore';
+import { db } from '../../lib/firebase';
+import { saveSettingToFirestore, COLLECTIONS } from '../../services/firestore';
 import { Transaction, BackupSnapshot, BackupFileStructure, CashMonitoringState, LoanRecord, CreditAccount } from '../types';
 import { STORAGE_KEY_TRANSACTIONS, STORAGE_KEY_SNAPSHOTS, STORAGE_KEY_LAST_AUTOSAVE, STORAGE_KEY_CASH_MONITORING, STORAGE_KEY_LOANS, STORAGE_KEY_CREDITS, INITIAL_SAMPLE_TRANSACTIONS, INITIAL_CASH_MONITORING_STATE, INITIAL_SAMPLE_LOANS, INITIAL_DEFAULT_CREDIT_ACCOUNTS } from '../constants';
 
@@ -63,9 +66,34 @@ export function saveCashMonitoringState(state: CashMonitoringState): void {
       lastUpdated: new Date().toISOString(),
     };
     localStorage.setItem(STORAGE_KEY_CASH_MONITORING, JSON.stringify(toSave));
+    saveSettingToFirestore('sales_expenses_cash_monitoring_v1', toSave).catch((err) => {
+      console.warn('Firestore backup of Cash Monitoring deferred:', err);
+    });
   } catch (err) {
     console.error('Failed to save cash monitoring state', err);
   }
+}
+
+export function subscribeCashMonitoringFromFirestore(callback: (state: CashMonitoringState) => void): () => void {
+  const docRef = doc(db, COLLECTIONS.SETTINGS, 'sales_expenses_cash_monitoring_v1');
+  return onSnapshot(
+    docRef,
+    (snapshot) => {
+      if (snapshot.exists()) {
+        const data = snapshot.data();
+        if (data && data.value) {
+          const val = data.value as CashMonitoringState;
+          try {
+            localStorage.setItem(STORAGE_KEY_CASH_MONITORING, JSON.stringify(val));
+          } catch {}
+          callback(val);
+        }
+      }
+    },
+    (error) => {
+      console.warn('Real-time listener error for Cash Monitoring:', error);
+    }
+  );
 }
 
 export function loadStoredLoans(): LoanRecord[] {
@@ -109,9 +137,34 @@ export function loadStoredCreditAccounts(): CreditAccount[] {
 export function saveStoredCreditAccounts(accounts: CreditAccount[]): void {
   try {
     localStorage.setItem(STORAGE_KEY_CREDITS, JSON.stringify(accounts));
+    saveSettingToFirestore('sales_expenses_credit_accounts_v1', accounts).catch((err) => {
+      console.warn('Firestore backup of Credit Accounts deferred:', err);
+    });
   } catch (err) {
     console.error('Failed to save credit accounts to localStorage', err);
   }
+}
+
+export function subscribeCreditAccountsFromFirestore(callback: (accounts: CreditAccount[]) => void): () => void {
+  const docRef = doc(db, COLLECTIONS.SETTINGS, 'sales_expenses_credit_accounts_v1');
+  return onSnapshot(
+    docRef,
+    (snapshot) => {
+      if (snapshot.exists()) {
+        const data = snapshot.data();
+        if (data && data.value && Array.isArray(data.value)) {
+          const val = data.value as CreditAccount[];
+          try {
+            localStorage.setItem(STORAGE_KEY_CREDITS, JSON.stringify(val));
+          } catch {}
+          callback(val);
+        }
+      }
+    },
+    (error) => {
+      console.warn('Real-time listener error for Credit Accounts:', error);
+    }
+  );
 }
 
 export function getAutoSnapshots(): BackupSnapshot[] {

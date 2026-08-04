@@ -19,7 +19,7 @@ import {
   ChevronUp,
 } from 'lucide-react';
 import { CreditAccount } from '../types';
-import { loadStoredCreditAccounts, saveStoredCreditAccounts, formatCurrency } from '../utils/storage';
+import { loadStoredCreditAccounts, saveStoredCreditAccounts, formatCurrency, subscribeCreditAccountsFromFirestore } from '../utils/storage';
 
 interface CreditMonitoringViewProps {
   onShowToast?: (message: string, type?: 'success' | 'error' | 'info') => void;
@@ -30,6 +30,13 @@ export const CreditMonitoringView: React.FC<CreditMonitoringViewProps> = ({ onSh
 
   const [isOverviewOpen, setIsOverviewOpen] = useState(true);
   const [isLedgerOpen, setIsLedgerOpen] = useState(true);
+
+  useEffect(() => {
+    const unsub = subscribeCreditAccountsFromFirestore((newAccounts) => {
+      setAccounts(newAccounts);
+    });
+    return () => unsub();
+  }, []);
 
   useEffect(() => {
     saveStoredCreditAccounts(accounts);
