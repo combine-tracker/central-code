@@ -309,7 +309,7 @@ export function usePWA() {
     }
   };
 
-  // Clear PWA caches & IndexedDB
+  // Clear PWA browser caches
   const clearCache = async () => {
     if ('caches' in window) {
       const keys = await caches.keys();

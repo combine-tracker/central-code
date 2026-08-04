@@ -84,22 +84,15 @@ class SalesExpensesSyncService {
     }
   }
 
-  // --- Queue Storage Helpers ---
+  // --- Queue Storage Helpers (In-Memory Only) ---
+  private inMemoryQueue: PendingSyncOp[] = [];
+
   private getQueue(): PendingSyncOp[] {
-    try {
-      const raw = localStorage.getItem(QUEUE_STORAGE_KEY);
-      return raw ? JSON.parse(raw) : [];
-    } catch {
-      return [];
-    }
+    return this.inMemoryQueue;
   }
 
   private saveQueue(queue: PendingSyncOp[]) {
-    try {
-      localStorage.setItem(QUEUE_STORAGE_KEY, JSON.stringify(queue));
-    } catch (err) {
-      console.error('Failed to save pending sync queue:', err);
-    }
+    this.inMemoryQueue = queue;
   }
 
   private queueOp(op: Omit<PendingSyncOp, 'id' | 'timestamp'>) {

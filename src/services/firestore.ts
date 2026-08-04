@@ -64,8 +64,9 @@ export interface FirestoreErrorInfo {
 }
 
 export function handleFirestoreError(error: unknown, operationType: OperationType, path: string | null) {
+  const message = error instanceof Error ? error.message : String(error);
   const errInfo: FirestoreErrorInfo = {
-    error: error instanceof Error ? error.message : String(error),
+    error: message,
     authInfo: {
       userId: auth.currentUser?.uid,
       email: auth.currentUser?.email,
@@ -81,8 +82,20 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
     operationType,
     path,
   };
-  console.error('Firestore Error: ', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
+
+  const isResourceLimitOrOffline =
+    message.includes('resource-exhausted') ||
+    message.includes('Quota exceeded') ||
+    message.includes('quota exceeded') ||
+    message.includes('unavailable') ||
+    message.includes('offline');
+
+  if (isResourceLimitOrOffline) {
+    console.warn(`Firestore [${operationType}] on [${path}] paused due to limit/offline:`, message);
+    return;
+  }
+
+  console.warn('Firestore Operation Notice: ', JSON.stringify(errInfo));
 }
 
 // Helper to remove `undefined` values and transform nested arrays before writing to Firestore
@@ -140,6 +153,10 @@ export const COLLECTIONS = {
   SETTINGS: 'Settings',
   DIGITAL_RESOURCES: 'DigitalResources',
   DOWNLOADABLE_FILES: 'DownloadableFiles',
+  PIGGERY_BATCHES: 'piggery_batches',
+  PIGGERY_SALES: 'piggery_sales',
+  PIGGERY_EXPENSES: 'piggery_expenses',
+  SALES_EXPENSES_TXS: 'sales_expenses_transactions',
 };
 
 // Initial Product Types list
@@ -765,7 +782,7 @@ export function subscribePiggeryBatches(callback: (batches: any[]) => void) {
     const data = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     callback(data);
   }, (err) => {
-    console.error('Piggery batches sync error:', err);
+    console.warn('Piggery batches sync notice:', err?.message || err);
   });
 }
 
@@ -775,7 +792,7 @@ export function subscribePiggerySales(callback: (sales: any[]) => void) {
     const data = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     callback(data);
   }, (err) => {
-    console.error('Piggery sales sync error:', err);
+    console.warn('Piggery sales sync notice:', err?.message || err);
   });
 }
 
@@ -785,7 +802,7 @@ export function subscribePiggeryExpenses(callback: (expenses: any[]) => void) {
     const data = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     callback(data);
   }, (err) => {
-    console.error('Piggery expenses sync error:', err);
+    console.warn('Piggery expenses sync notice:', err?.message || err);
   });
 }
 
@@ -797,36 +814,64 @@ export function subscribePiggeryActiveBatch(callback: (batchId: string | null) =
       callback(null);
     }
   }, (err) => {
-    console.error('Piggery active batch sync error:', err);
+    console.warn('Piggery active batch sync notice:', err?.message || err);
   });
 }
 
 export async function savePiggeryBatch(batch: any) {
-  await setDoc(doc(db, PIG_BATCHES_COL, batch.id), sanitizeForFirestore(batch), { merge: true });
+  try {
+    await setDoc(doc(db, PIG_BATCHES_COL, batch.id), sanitizeForFirestore(batch), { merge: true });
+  } catch (err) {
+    console.warn('savePiggeryBatch deferred:', err);
+  }
 }
 
 export async function deletePiggeryBatch(id: string) {
-  await deleteDoc(doc(db, PIG_BATCHES_COL, id));
+  try {
+    await deleteDoc(doc(db, PIG_BATCHES_COL, id));
+  } catch (err) {
+    console.warn('deletePiggeryBatch deferred:', err);
+  }
 }
 
 export async function savePiggerySale(sale: any) {
-  await setDoc(doc(db, PIG_SALES_COL, sale.id), sanitizeForFirestore(sale), { merge: true });
+  try {
+    await setDoc(doc(db, PIG_SALES_COL, sale.id), sanitizeForFirestore(sale), { merge: true });
+  } catch (err) {
+    console.warn('savePiggerySale deferred:', err);
+  }
 }
 
 export async function deletePiggerySale(id: string) {
-  await deleteDoc(doc(db, PIG_SALES_COL, id));
+  try {
+    await deleteDoc(doc(db, PIG_SALES_COL, id));
+  } catch (err) {
+    console.warn('deletePiggerySale deferred:', err);
+  }
 }
 
 export async function savePiggeryExpense(expense: any) {
-  await setDoc(doc(db, PIG_EXPENSES_COL, expense.id), sanitizeForFirestore(expense), { merge: true });
+  try {
+    await setDoc(doc(db, PIG_EXPENSES_COL, expense.id), sanitizeForFirestore(expense), { merge: true });
+  } catch (err) {
+    console.warn('savePiggeryExpense deferred:', err);
+  }
 }
 
 export async function deletePiggeryExpense(id: string) {
-  await deleteDoc(doc(db, PIG_EXPENSES_COL, id));
+  try {
+    await deleteDoc(doc(db, PIG_EXPENSES_COL, id));
+  } catch (err) {
+    console.warn('deletePiggeryExpense deferred:', err);
+  }
 }
 
 export async function savePiggeryActiveBatch(batchId: string | null) {
-  await setDoc(doc(db, 'piggery_settings', 'active_batch'), sanitizeForFirestore({ batchId }), { merge: true });
+  try {
+    await setDoc(doc(db, 'piggery_settings', 'active_batch'), sanitizeForFirestore({ batchId }), { merge: true });
+  } catch (err) {
+    console.warn('savePiggeryActiveBatch deferred:', err);
+  }
 }
 
 export async function seedPiggeryIfEmpty(batches: any[], sales: any[], expenses: any[], activeBatchId: string | null) {

@@ -4,39 +4,27 @@ import { PersonalVaultState } from './types';
 import { INITIAL_VAULT_DATA } from './initialVaultData';
 import { saveSettingToFirestore, getCollectionDocs, COLLECTIONS } from '../services/firestore';
 
-const LOCAL_STORAGE_KEY = 'personal_vault_state_v1';
 let memoryVaultState: PersonalVaultState | null = null;
 
 export function loadVaultDataFromLocal(): PersonalVaultState {
   if (memoryVaultState) {
     return memoryVaultState;
   }
-  try {
-    const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      memoryVaultState = parsed;
-      return parsed;
-    }
-  } catch (err) {
-    console.warn('Error reading personal vault from localStorage', err);
-  }
   return INITIAL_VAULT_DATA;
 }
 
 export function saveVaultDataToLocal(data: PersonalVaultState): void {
   try {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      alert('You are currently offline. Data edits are disabled when offline to ensure Firestore cloud sync.');
+      return;
+    }
     const payload: PersonalVaultState = {
       ...data,
       _lastUpdated: Date.now(),
     };
     memoryVaultState = payload;
-    try {
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(payload));
-    } catch (e) {
-      console.warn('Failed to save to localStorage', e);
-    }
-    // Asynchronously backup to Firestore settings document
+    // Asynchronously save to Firestore settings document
     saveSettingToFirestore('personal_vault_state', payload).catch((err) => {
       console.warn('Firestore backup of Personal Vault deferred:', err);
     });
@@ -69,9 +57,6 @@ export async function syncVaultDataFromFirestore(): Promise<PersonalVaultState |
     if (vaultDoc && vaultDoc.value) {
       const synced = parseVaultSnapshot(vaultDoc.value);
       memoryVaultState = synced;
-      try {
-        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(synced));
-      } catch {}
       return synced;
     }
   } catch (err) {
@@ -90,9 +75,6 @@ export function subscribeVaultDataFromFirestore(callback: (state: PersonalVaultS
         if (data && data.value) {
           const synced = parseVaultSnapshot(data.value);
           memoryVaultState = synced;
-          try {
-            localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(synced));
-          } catch {}
           callback(synced);
         }
       }

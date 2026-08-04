@@ -78,7 +78,7 @@ export const PWASettingsModal: React.FC<PWASettingsModalProps> = ({
                 Progressive Web App (PWA) Dashboard
               </h2>
               <p className="text-xs text-slate-400 font-jakarta">
-                Web Push, IndexedDB Offline Storage & Standalone Controls
+                Web Push, Firestore Cloud Sync & Standalone Controls
               </p>
             </div>
           </div>
@@ -133,7 +133,7 @@ export const PWASettingsModal: React.FC<PWASettingsModalProps> = ({
                   {isOnline ? 'Online' : 'Offline Mode'}
                 </div>
                 <p className="text-[11px] text-slate-500 mt-0.5">
-                  {isOnline ? 'Connected to server' : 'Serving from IndexedDB & SW cache'}
+                  {isOnline ? 'Connected to Firestore Cloud' : 'Serving static app bundle'}
                 </p>
               </div>
             </div>
@@ -213,38 +213,28 @@ export const PWASettingsModal: React.FC<PWASettingsModalProps> = ({
             </div>
           </div>
 
-          {/* 2. IndexedDB Dynamic Storage & Offline Queue Section */}
+          {/* 2. Firestore Cloud Database Section */}
           <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800/80 space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-sm font-bold text-slate-100">
                 <Database className="w-4 h-4 text-indigo-400" />
-                <span>IndexedDB Dynamic Storage</span>
+                <span>Firestore Cloud Storage</span>
               </div>
-              <span className="text-xs font-mono text-indigo-300 font-bold">
-                {storageInfo ? `${storageInfo.usageMB} MB` : 'IndexedDB Ready'}
+              <span className="text-xs font-mono text-emerald-400 font-bold">
+                Firestore Cloud Active
               </span>
             </div>
 
             <p className="text-[11px] text-slate-400 leading-relaxed">
-              Stores books, character assets, and AI prompts directly in IndexedDB. Any edits or drafts made while offline are automatically queued in IndexedDB and synced upon reconnection.
+              All application data (Piggery Tracker, Sales & Expenses, Personal Vault, Digital Catalog) is saved directly in your Google Firestore Cloud Database in real time.
             </p>
 
             <div className="flex items-center justify-between p-3 rounded-xl bg-slate-900 border border-slate-800 text-xs">
               <div className="flex items-center gap-2 text-slate-300">
-                <ListOrdered className="w-4 h-4 text-amber-400 shrink-0" />
-                <span>Pending Offline Action Queue:</span>
-                <strong className="text-white font-mono">{pendingSyncCount} items</strong>
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>Cloud Synchronization Status:</span>
+                <strong className="text-emerald-400 font-mono">Instant Cloud Sync</strong>
               </div>
-              {pendingSyncCount > 0 && isOnline && (
-                <button
-                  type="button"
-                  onClick={onSyncOfflineQueue}
-                  className="flex items-center gap-1.5 px-2.5 py-1 bg-amber-600 hover:bg-amber-500 text-white font-bold text-[11px] rounded-lg transition-colors cursor-pointer"
-                >
-                  <RefreshCw className="w-3 h-3" />
-                  <span>Sync Queue Now</span>
-                </button>
-              )}
             </div>
           </div>
 

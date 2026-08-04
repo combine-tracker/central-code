@@ -40,17 +40,12 @@ export const PWAInstallBanner: React.FC<PWAInstallBannerProps> = ({
           {!isOnline ? (
             <div className="flex items-center gap-2 text-amber-300 font-bold bg-amber-950/80 border border-amber-800/80 px-2.5 py-1 rounded-lg shrink-0 animate-pulse">
               <WifiOff className="w-3.5 h-3.5" />
-              <span>Offline Mode Active (IndexedDB Persistent)</span>
+              <span>Offline Mode Active (Read-Only)</span>
             </div>
           ) : hasUpdate ? (
             <div className="flex items-center gap-2 text-indigo-300 font-bold bg-indigo-950/90 border border-indigo-800 px-2.5 py-1 rounded-lg shrink-0">
               <Sparkles className="w-3.5 h-3.5 text-amber-400" />
               <span>New PWA Version Available</span>
-            </div>
-          ) : pendingSyncCount > 0 ? (
-            <div className="flex items-center gap-2 text-amber-300 font-semibold bg-amber-950/60 border border-amber-800/80 px-2.5 py-1 rounded-lg shrink-0">
-              <Database className="w-3.5 h-3.5 text-amber-400" />
-              <span>{pendingSyncCount} Offline Drafts Queued in IndexedDB</span>
             </div>
           ) : showIOSInstallGuide ? (
             <div className="flex items-center gap-2 text-indigo-200 font-semibold shrink-0">
@@ -69,7 +64,7 @@ export const PWAInstallBanner: React.FC<PWAInstallBannerProps> = ({
               </div>
               <span className="font-bold text-white">Install Publishing Hub App</span>
               <span className="hidden md:inline text-slate-400 text-[11px]">
-                • Standalone app, Web Push Alerts & IndexedDB offline cache
+                • Standalone app, Web Push Alerts & Firestore Cloud Sync
               </span>
             </div>
           ) : isInstalled ? (
@@ -80,7 +75,7 @@ export const PWAInstallBanner: React.FC<PWAInstallBannerProps> = ({
           ) : (
             <div className="flex items-center gap-2 text-slate-300">
               <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-              <span className="font-medium">PWA Offline & Web Push Enabled</span>
+              <span className="font-medium">Firestore Cloud Sync & Web Push Active</span>
             </div>
           )}
         </div>
@@ -124,7 +119,7 @@ export const PWAInstallBanner: React.FC<PWAInstallBannerProps> = ({
             type="button"
             onClick={onOpenSettings}
             className="flex items-center gap-1 px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-lg border border-slate-700 font-medium transition-colors cursor-pointer"
-            title="PWA Status, Web Push & IndexedDB Info"
+            title="PWA Status, Web Push & Cloud Storage Info"
           >
             <Info className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">PWA Dashboard</span>

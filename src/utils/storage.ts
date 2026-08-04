@@ -7,6 +7,7 @@ import {
   PromptItem,
   ProductProgress,
 } from '../types';
+import { Transaction } from '../sales-expenses/types';
 import { DetailedAITool } from '../data/aiDirectoryData';
 import { AppModule } from '../App';
 import { Batch, SaleEntry, ExpenseEntry, PiggyPart, ExpenseCategory } from '../piggery-tracker/types';
@@ -21,6 +22,10 @@ import {
   savePromptToFirestore,
   saveDigitalResourceToFirestore,
   saveSettingToFirestore,
+  savePiggeryBatch,
+  savePiggerySale,
+  savePiggeryExpense,
+  savePiggeryActiveBatch,
   resetFirestoreToDefaults,
 } from '../services/firestore';
 import { appConfig } from '../os-factory/config/app.config';
@@ -111,18 +116,15 @@ export async function exportCurrentModuleData(activeModule: AppModule): Promise<
     };
     downloadJSONFile(payload, `personal_vault_export_${dateStr}.json`);
   } else if (activeModule === 'piggery-tracker') {
-    let batches = [];
-    let sales = [];
-    let expenses = [];
-    let activeBatchId = '';
-    try {
-      batches = JSON.parse(localStorage.getItem('piggery_tracker_batches_v1') || '[]');
-      sales = JSON.parse(localStorage.getItem('piggery_tracker_sales_v1') || '[]');
-      expenses = JSON.parse(localStorage.getItem('piggery_tracker_expenses_v1') || '[]');
-      activeBatchId = localStorage.getItem('piggery_tracker_active_batch_v1') || '';
-    } catch {
-      // ignore
-    }
+    const [batches, sales, expenses, settings] = await Promise.all([
+      getCollectionDocs<Batch>(COLLECTIONS.PIGGERY_BATCHES).catch(() => []),
+      getCollectionDocs<SaleEntry>(COLLECTIONS.PIGGERY_SALES).catch(() => []),
+      getCollectionDocs<ExpenseEntry>(COLLECTIONS.PIGGERY_EXPENSES).catch(() => []),
+      getCollectionDocs(COLLECTIONS.SETTINGS).catch(() => []),
+    ]);
+
+    const activeBatchDoc = settings.find((s) => s.id === 'piggery_active_batch' || s.key === 'piggery_active_batch');
+    const activeBatchId = activeBatchDoc?.value || (batches[0]?.id || 'batch-01');
 
     const payload = {
       module: 'Piggery Monitoring & Settlement',
@@ -136,14 +138,12 @@ export async function exportCurrentModuleData(activeModule: AppModule): Promise<
     };
     downloadJSONFile(payload, `piggery_tracker_export_${dateStr}.json`);
   } else if (activeModule === 'sales-expenses') {
-    let transactions = [];
-    let loans = [];
-    try {
-      transactions = JSON.parse(localStorage.getItem('sales_expenses_module_txs_v1') || '[]');
-      loans = JSON.parse(localStorage.getItem('sales_expenses_module_loans_v1') || '[]');
-    } catch {
-      // ignore
-    }
+    const [transactions, settings] = await Promise.all([
+      getCollectionDocs<Transaction>(COLLECTIONS.SALES_EXPENSES_TXS).catch(() => []),
+      getCollectionDocs(COLLECTIONS.SETTINGS).catch(() => []),
+    ]);
+    const loansDoc = settings.find((s) => s.id === 'sales_expenses_loans_v1');
+    const loans = loansDoc?.value || [];
 
     const payload = {
       module: 'Sales & Expenses Monitoring',
@@ -188,16 +188,17 @@ export async function exportCompleteWorkspaceData(): Promise<void> {
 
   const piggeryDoc = settings.find((s) => s.id === 'piggery_tracker_backup_state' || s.key === 'piggery_tracker_backup_state');
   const piggeryData = piggeryDoc?.value || {
-    batches: JSON.parse(localStorage.getItem('piggery_tracker_batches_v1') || '[]'),
-    sales: JSON.parse(localStorage.getItem('piggery_tracker_sales_v1') || '[]'),
-    expenses: JSON.parse(localStorage.getItem('piggery_tracker_expenses_v1') || '[]'),
-    activeBatchId: localStorage.getItem('piggery_tracker_active_batch_v1') || '',
+    batches: await getCollectionDocs(COLLECTIONS.PIGGERY_BATCHES).catch(() => []),
+    sales: await getCollectionDocs(COLLECTIONS.PIGGERY_SALES).catch(() => []),
+    expenses: await getCollectionDocs(COLLECTIONS.PIGGERY_EXPENSES).catch(() => []),
+    activeBatchId: 'batch-01',
   };
 
-  const salesExpensesTxs = await getCollectionDocs(COLLECTIONS.SETTINGS).catch(() => []);
+  const salesExpensesTxs = await getCollectionDocs(COLLECTIONS.SALES_EXPENSES_TXS).catch(() => []);
+  const salesExpensesLoansDoc = settings.find((s) => s.id === 'sales_expenses_loans_v1');
   const salesExpensesData = {
-    transactions: JSON.parse(localStorage.getItem('sales_expenses_transactions') || localStorage.getItem('sales_expenses_module_txs_v1') || '[]'),
-    loans: JSON.parse(localStorage.getItem('sales_expenses_loans') || localStorage.getItem('sales_expenses_module_loans_v1') || '[]'),
+    transactions: salesExpensesTxs,
+    loans: salesExpensesLoansDoc?.value || [],
   };
 
   const workspacePayload = {
@@ -378,14 +379,9 @@ export async function importWorkspaceFile(
           let activeBatchId = 'batch-01';
 
           try {
-            const b = localStorage.getItem('piggery_tracker_batches_v1');
-            if (b) currentBatches = JSON.parse(b);
-            const s = localStorage.getItem('piggery_tracker_sales_v1');
-            if (s) currentSales = JSON.parse(s);
-            const e = localStorage.getItem('piggery_tracker_expenses_v1');
-            if (e) currentExpenses = JSON.parse(e);
-            const ab = localStorage.getItem('piggery_tracker_active_batch_v1');
-            if (ab) activeBatchId = ab;
+            currentBatches = await getCollectionDocs<Batch>(COLLECTIONS.PIGGERY_BATCHES).catch(() => []);
+            currentSales = await getCollectionDocs<SaleEntry>(COLLECTIONS.PIGGERY_SALES).catch(() => []);
+            currentExpenses = await getCollectionDocs<ExpenseEntry>(COLLECTIONS.PIGGERY_EXPENSES).catch(() => []);
           } catch {
             // fallback
           }
@@ -495,10 +491,10 @@ export async function importWorkspaceFile(
             }
           }
 
-          localStorage.setItem('piggery_tracker_batches_v1', JSON.stringify(currentBatches));
-          localStorage.setItem('piggery_tracker_sales_v1', JSON.stringify(currentSales));
-          localStorage.setItem('piggery_tracker_expenses_v1', JSON.stringify(currentExpenses));
-          localStorage.setItem('piggery_tracker_active_batch_v1', activeBatchId);
+          for (const b of currentBatches) await savePiggeryBatch(b);
+          for (const s of currentSales) await savePiggerySale(s);
+          for (const e of currentExpenses) await savePiggeryExpense(e);
+          await savePiggeryActiveBatch(activeBatchId);
 
           await saveSettingToFirestore('piggery_tracker_backup_state', {
             batches: currentBatches,
@@ -506,8 +502,6 @@ export async function importWorkspaceFile(
             expenses: currentExpenses,
             activeBatchId: activeBatchId,
           });
-
-          window.dispatchEvent(new Event('piggery_data_updated'));
 
           if (callback) callback();
           alert(`Successfully imported CSV data into Piggery Monitoring! (${addedSalesCount} sales, ${addedExpensesCount} expenses, ${addedBatchesCount} batches)`);
@@ -538,44 +532,28 @@ export async function importWorkspaceFile(
 
       if (piggeryPayload) {
         try {
-          const mergeById = <T extends { id: string }>(existing: T[], incoming: T[]): T[] => {
-            const map = new Map<string, T>();
-            if (Array.isArray(existing)) existing.forEach((i) => i && i.id && map.set(i.id, i));
-            if (Array.isArray(incoming)) incoming.forEach((i) => i && i.id && map.set(i.id, i));
-            return Array.from(map.values());
-          };
-
           if (Array.isArray(piggeryPayload.batches)) {
-            const existing = JSON.parse(localStorage.getItem('piggery_tracker_batches_v1') || '[]');
-            const merged = mergeById(existing, piggeryPayload.batches);
-            localStorage.setItem('piggery_tracker_batches_v1', JSON.stringify(merged));
+            for (const b of piggeryPayload.batches) {
+              if (b && b.id) await savePiggeryBatch(b);
+            }
             importedAny = true;
           }
           if (Array.isArray(piggeryPayload.sales)) {
-            const existing = JSON.parse(localStorage.getItem('piggery_tracker_sales_v1') || '[]');
-            const merged = mergeById(existing, piggeryPayload.sales);
-            localStorage.setItem('piggery_tracker_sales_v1', JSON.stringify(merged));
+            for (const s of piggeryPayload.sales) {
+              if (s && s.id) await savePiggerySale(s);
+            }
             importedAny = true;
           }
           if (Array.isArray(piggeryPayload.expenses)) {
-            const existing = JSON.parse(localStorage.getItem('piggery_tracker_expenses_v1') || '[]');
-            const merged = mergeById(existing, piggeryPayload.expenses);
-            localStorage.setItem('piggery_tracker_expenses_v1', JSON.stringify(merged));
+            for (const e of piggeryPayload.expenses) {
+              if (e && e.id) await savePiggeryExpense(e);
+            }
             importedAny = true;
           }
           if (piggeryPayload.activeBatchId) {
-            localStorage.setItem('piggery_tracker_active_batch_v1', piggeryPayload.activeBatchId);
+            await savePiggeryActiveBatch(piggeryPayload.activeBatchId);
             importedAny = true;
           }
-
-          const finalMergedPayload = {
-            batches: JSON.parse(localStorage.getItem('piggery_tracker_batches_v1') || '[]'),
-            sales: JSON.parse(localStorage.getItem('piggery_tracker_sales_v1') || '[]'),
-            expenses: JSON.parse(localStorage.getItem('piggery_tracker_expenses_v1') || '[]'),
-            activeBatchId: localStorage.getItem('piggery_tracker_active_batch_v1') || 'batch-01',
-          };
-          await saveSettingToFirestore('piggery_tracker_backup_state', finalMergedPayload);
-          window.dispatchEvent(new Event('piggery_data_updated'));
         } catch (err) {
           console.error('Error saving piggery tracker import data:', err);
         }
