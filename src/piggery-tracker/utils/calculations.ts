@@ -216,31 +216,19 @@ export function calculateCumulativeSettlement(
     };
   });
 
-  // Handle sales without assigned batch
-  const unassignedSales = sales.filter((s) => !batches.some((b) => b.id === s.batchId));
-  if (unassignedSales.length > 0) {
-    unassignedSales.forEach((s) => {
-      const k = s.kilosSold || 0;
-      const op = s.ownerPricePerKg || 0;
-      const isDebt = s.paymentStatus === 'DEBT';
-      const cp = isDebt ? Math.max(op, s.caretakerPricePerKg || op) : op;
-      const commPerKg = isDebt ? Math.max(0, cp - op) : 0;
-
-      cumulativeGrossSales += k * cp;
-      totalCaretakerCommissions += k * commPerKg;
-    });
+  let totalKilos = 0;
+  if (batches && batches.length > 0) {
+    totalKilos = sales
+      .filter((s) => batches.some((b) => b.id === s.batchId))
+      .reduce((sum, s) => sum + (s.kilosSold || 0), 0);
+  } else {
+    cumulativeGrossSales = 0;
+    cumulativeExpenses = 0;
+    totalCaretakerCommissions = 0;
   }
 
-  // Handle expenses without assigned batch
-  const unassignedExpenses = expenses.filter((e) => !batches.some((b) => b.id === e.batchId));
-  if (unassignedExpenses.length > 0) {
-    unassignedExpenses.forEach((e) => {
-      cumulativeExpenses += e.amount || 0;
-    });
-  }
-
-  const totalKilos = sales.reduce((sum, s) => sum + (s.kilosSold || 0), 0);
   const cumulativeNetProfitPool = Math.max(0, cumulativeGrossSales - cumulativeExpenses);
+
   const profitSplit5050 = cumulativeNetProfitPool / 2;
   const ownerCash50Percent = profitSplit5050;
   const caretakerCash50Percent = profitSplit5050;

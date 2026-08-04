@@ -42,7 +42,7 @@ export const PiggeryTrackerModule: React.FC<PiggeryTrackerModuleProps> = ({ onEx
   const [batches, setBatches] = useState<Batch[]>(INITIAL_BATCHES);
   const [sales, setSales] = useState<SaleEntry[]>(INITIAL_SALES);
   const [expenses, setExpenses] = useState<ExpenseEntry[]>(INITIAL_EXPENSES);
-  const [activeBatchId, setActiveBatchId] = useState<string>('batch-01');
+  const [activeBatchId, setActiveBatchId] = useState<string>('');
 
   const [activeTab, setActiveTab] = useState<NavTabType>('dashboard');
   const [isNewBatchModalOpen, setIsNewBatchModalOpen] = useState<boolean>(false);
@@ -54,7 +54,7 @@ export const PiggeryTrackerModule: React.FC<PiggeryTrackerModuleProps> = ({ onEx
     // 1. Subscribe to piggery_batches collection
     unsubs.push(
       subscribePiggeryBatches((data) => {
-        if (Array.isArray(data) && data.length > 0) {
+        if (Array.isArray(data)) {
           setBatches(data as Batch[]);
         }
       })
@@ -85,11 +85,6 @@ export const PiggeryTrackerModule: React.FC<PiggeryTrackerModuleProps> = ({ onEx
           setActiveBatchId(batchId);
         }
       })
-    );
-
-    // Seed initial data if Firestore collections are empty on first run
-    seedPiggeryIfEmpty(INITIAL_BATCHES, INITIAL_SALES, INITIAL_EXPENSES, INITIAL_BATCHES[0]?.id || 'batch-01').catch(
-      (e) => console.warn('Piggery seeding deferred:', e)
     );
 
     return () => {

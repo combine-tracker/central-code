@@ -81,11 +81,15 @@ export const Header: React.FC<HeaderProps> = ({
                 onChange={(e) => onSelectBatch(e.target.value)}
                 className="w-full pl-8 pr-7 py-1.5 bg-white dark:bg-[#3E4E3B] border border-[#CBD5CC] dark:border-[#5A6E59] text-[#2D3A2A] dark:text-[#FAF9F6] text-xs font-semibold rounded-lg focus:ring-2 focus:ring-[#5A6E59] appearance-none cursor-pointer shadow-2xs"
               >
-                {batches.map((batch) => (
-                  <option key={batch.id} value={batch.id} className="bg-white text-[#2D3A2A] dark:bg-[#2D3A2A] dark:text-white">
-                    {batch.tag}
-                  </option>
-                ))}
+                {batches.length === 0 ? (
+                  <option value="">No Batches Created</option>
+                ) : (
+                  batches.map((batch) => (
+                    <option key={batch.id} value={batch.id} className="bg-white text-[#2D3A2A] dark:bg-[#2D3A2A] dark:text-white">
+                      {batch.tag}
+                    </option>
+                  ))
+                )}
               </select>
             </div>
 

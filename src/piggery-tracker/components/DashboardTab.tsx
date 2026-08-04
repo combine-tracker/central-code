@@ -137,88 +137,98 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         </div>
 
         {/* Batch Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {batches.map((batch) => {
-            const batchSales = sales.filter((s) => s.batchId === batch.id);
-            const grossSales = batchSales.reduce((sum, s) => sum + (s.totalLineAmount || 0), 0);
-            const totalKg = batchSales.reduce((sum, s) => sum + (s.kilosSold || 0), 0);
+        {batches.length === 0 ? (
+          <div className="bg-white dark:bg-[#1E271C] rounded-xl p-8 border border-dashed border-[#CBD5CC] dark:border-[#3E4E3B] text-center space-y-2">
+            <PiggyBank className="w-8 h-8 text-[#8BA888] mx-auto opacity-60" />
+            <h3 className="text-sm font-bold text-[#2D3A2A] dark:text-[#FAF9F6]">No Batches Created Yet</h3>
+            <p className="text-xs text-[#7A766A] dark:text-[#A0988A] max-w-sm mx-auto">
+              There are currently no active or archived piggery butchering batches. Click "+ New Batch" above to start logging sales and expenses.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {batches.map((batch) => {
+              const batchSales = sales.filter((s) => s.batchId === batch.id);
+              const grossSales = batchSales.reduce((sum, s) => sum + (s.totalLineAmount || 0), 0);
+              const totalKg = batchSales.reduce((sum, s) => sum + (s.kilosSold || 0), 0);
 
-            // Group parts for display
-            const partKgMap: Record<string, number> = {};
-            batchSales.forEach((s) => {
-              if (s.kilosSold > 0) {
-                partKgMap[s.piggyPart] = (partKgMap[s.piggyPart] || 0) + s.kilosSold;
-              }
-            });
+              // Group parts for display
+              const partKgMap: Record<string, number> = {};
+              batchSales.forEach((s) => {
+                if (s.kilosSold > 0) {
+                  partKgMap[s.piggyPart] = (partKgMap[s.piggyPart] || 0) + s.kilosSold;
+                }
+              });
 
-            const partsSummary = Object.entries(partKgMap)
-              .map(([part, kg]) => `${part}: ${kg} kg`)
-              .join(' | ');
+              const partsSummary = Object.entries(partKgMap)
+                .map(([part, kg]) => `${part}: ${kg} kg`)
+                .join(' | ');
 
-            return (
-              <div
-                key={batch.id}
-                className="bg-white dark:bg-[#1E271C] rounded-xl p-5 border border-[#E3DED3] dark:border-[#3E4E3B] shadow-2xs space-y-3 hover:border-[#8BA888] transition-all"
-              >
-                {/* Header: Batch Tag & Status */}
-                <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#F0ECE1] dark:border-[#3E4E3B]">
-                  <div className="flex items-center gap-2">
-                    <PiggyBank className="w-4 h-4 text-[#8BA888]" />
-                    <span className="font-bold text-sm text-[#2D3A2A] dark:text-[#FAF9F6]">
-                      {batch.tag}
+              return (
+                <div
+                  key={batch.id}
+                  className="bg-white dark:bg-[#1E271C] rounded-xl p-5 border border-[#E3DED3] dark:border-[#3E4E3B] shadow-2xs space-y-3 hover:border-[#8BA888] transition-all"
+                >
+                  {/* Header: Batch Tag & Status */}
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#F0ECE1] dark:border-[#3E4E3B]">
+                    <div className="flex items-center gap-2">
+                      <PiggyBank className="w-4 h-4 text-[#8BA888]" />
+                      <span className="font-bold text-sm text-[#2D3A2A] dark:text-[#FAF9F6]">
+                        {batch.tag}
+                      </span>
+                    </div>
+                    <span className="bg-[#FEF3C7] text-[#B45309] text-[10px] font-bold px-2 py-0.5 rounded-full border border-[#FDE68A]">
+                      {batch.status || 'Active'}
                     </span>
                   </div>
-                  <span className="bg-[#FEF3C7] text-[#B45309] text-[10px] font-bold px-2 py-0.5 rounded-full border border-[#FDE68A]">
-                    {batch.status || 'Active'}
-                  </span>
-                </div>
 
-                {/* Gross Sales Row */}
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-[10px] font-extrabold uppercase text-[#9A9487] dark:text-[#A0988A]">
-                    GROSS SALES
-                  </span>
-                  <span className="font-extrabold text-sm sm:text-base text-[#2D3A2A] dark:text-[#FAF9F6]">
-                    {formatCurrency(grossSales)}
-                  </span>
-                </div>
+                  {/* Gross Sales Row */}
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-[10px] font-extrabold uppercase text-[#9A9487] dark:text-[#A0988A]">
+                      GROSS SALES
+                    </span>
+                    <span className="font-extrabold text-sm sm:text-base text-[#2D3A2A] dark:text-[#FAF9F6]">
+                      {formatCurrency(grossSales)}
+                    </span>
+                  </div>
 
-                {/* Part Weight Breakdown */}
-                <div>
-                  <span className="text-[10px] font-extrabold uppercase text-[#9A9487] dark:text-[#A0988A] block mb-1.5">
-                    PART WEIGHT BREAKDOWN:
-                  </span>
-                  <div className="bg-[#EBE7DF] dark:bg-[#2B3828] p-3 rounded-xl text-xs space-y-1.5">
-                    <div className="text-[#3E3A32] dark:text-[#D5D0C5] text-[11px] font-medium leading-relaxed">
-                      {partsSummary || 'No sales logged yet'}
-                    </div>
-                    <div className="flex items-center justify-between pt-1.5 border-t border-[#DED9CE] dark:border-[#3E4E3B] font-bold text-[#2D3A2A] dark:text-[#FAF9F6]">
-                      <span>Total Weight:</span>
-                      <span>{formatKg(totalKg)}</span>
+                  {/* Part Weight Breakdown */}
+                  <div>
+                    <span className="text-[10px] font-extrabold uppercase text-[#9A9487] dark:text-[#A0988A] block mb-1.5">
+                      PART WEIGHT BREAKDOWN:
+                    </span>
+                    <div className="bg-[#EBE7DF] dark:bg-[#2B3828] p-3 rounded-xl text-xs space-y-1.5">
+                      <div className="text-[#3E3A32] dark:text-[#D5D0C5] text-[11px] font-medium leading-relaxed">
+                        {partsSummary || 'No sales logged yet'}
+                      </div>
+                      <div className="flex items-center justify-between pt-1.5 border-t border-[#DED9CE] dark:border-[#3E4E3B] font-bold text-[#2D3A2A] dark:text-[#FAF9F6]">
+                        <span>Total Weight:</span>
+                        <span>{formatKg(totalKg)}</span>
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                {/* Footer: Date & Open Batch */}
-                <div className="flex items-center justify-between pt-2 text-xs">
-                  <span className="text-[11px] text-[#9A9487] dark:text-[#A0988A]">
-                    Date: {batch.date || batch.createdAt.slice(0, 10)}
-                  </span>
-                  <button
-                    onClick={() => {
-                      onSelectBatch(batch.id);
-                      onNavigateToMonitoring();
-                    }}
-                    className="font-bold text-xs text-[#2D3A2A] dark:text-[#8BA888] hover:underline cursor-pointer flex items-center gap-1"
-                  >
-                    <span>Open Batch</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
+                  {/* Footer: Date & Open Batch */}
+                  <div className="flex items-center justify-between pt-2 text-xs">
+                    <span className="text-[11px] text-[#9A9487] dark:text-[#A0988A]">
+                      Date: {batch.date || batch.createdAt.slice(0, 10)}
+                    </span>
+                    <button
+                      onClick={() => {
+                        onSelectBatch(batch.id);
+                        onNavigateToMonitoring();
+                      }}
+                      className="font-bold text-xs text-[#2D3A2A] dark:text-[#8BA888] hover:underline cursor-pointer flex items-center gap-1"
+                    >
+                      <span>Open Batch</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
     </div>
