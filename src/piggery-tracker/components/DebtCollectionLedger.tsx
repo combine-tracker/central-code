@@ -223,7 +223,7 @@ export const DebtCollectionLedger: React.FC<DebtCollectionLedgerProps> = ({
             {filteredItems.length === 0 ? (
               <tr>
                 <td colSpan={7} className="py-8 text-center text-[#A0988A]">
-                  No credit debt transactions found for this selection.
+                  No credit debt transactions found for this batch.
                 </td>
               </tr>
             ) : (

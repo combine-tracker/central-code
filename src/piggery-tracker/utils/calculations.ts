@@ -164,7 +164,6 @@ export function calculateCumulativeSettlement(
   expenses: ExpenseEntry[]
 ): CumulativeSettlementSummary {
   let cumulativeGrossSales = 0;
-  let cumulativeExpenses = 0;
   let totalCaretakerCommissions = 0;
 
   const batchBreakdowns: BatchSummaryBreakdown[] = (batches || []).map((b) => {
@@ -195,7 +194,6 @@ export function calculateCumulativeSettlement(
     const bNet = bGrossSales - bExpSum;
 
     cumulativeGrossSales += bGrossSales;
-    cumulativeExpenses += bExpSum;
     totalCaretakerCommissions += bComm;
 
     const parts: BatchPartSummary[] = Object.entries(partsMap).map(([part, totalKilos]) => ({
@@ -216,16 +214,8 @@ export function calculateCumulativeSettlement(
     };
   });
 
-  let totalKilos = 0;
-  if (batches && batches.length > 0) {
-    totalKilos = sales
-      .filter((s) => batches.some((b) => b.id === s.batchId))
-      .reduce((sum, s) => sum + (s.kilosSold || 0), 0);
-  } else {
-    cumulativeGrossSales = 0;
-    cumulativeExpenses = 0;
-    totalCaretakerCommissions = 0;
-  }
+  const cumulativeExpenses = (expenses || []).reduce((sum, e) => sum + (e.amount || 0), 0);
+  const totalKilos = batchBreakdowns.reduce((sum, b) => sum + b.totalKilos, 0);
 
   const cumulativeNetProfitPool = Math.max(0, cumulativeGrossSales - cumulativeExpenses);
 

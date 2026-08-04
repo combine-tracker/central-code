@@ -67,7 +67,7 @@ export const BatchMonitoringTab: React.FC<BatchMonitoringTabProps> = ({
 
       {/* 4. Accounts Receivable & Debt Collection Ledger */}
       <DebtCollectionLedger
-        sales={sales}
+        sales={activeSales}
         onUpdateSale={onUpdateSale}
       />
 
