@@ -9,6 +9,7 @@ import {
   writeBatch
 } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
+import { sanitizeForFirestore } from '../../services/firestore';
 import { Transaction, LoanRecord } from '../types';
 import {
   loadStoredTransactions,
@@ -125,7 +126,7 @@ class SalesExpensesSyncService {
       for (const op of queue) {
         const docRef = doc(db, op.collectionName, op.docId);
         if (op.type === 'upsert' && op.data) {
-          batch.set(docRef, op.data, { merge: true });
+          batch.set(docRef, sanitizeForFirestore(op.data), { merge: true });
           opsCount++;
         } else if (op.type === 'delete') {
           batch.delete(docRef);
@@ -146,10 +147,11 @@ class SalesExpensesSyncService {
 
   public syncTransactionUpsert(tx: Transaction) {
     const nowISO = new Date().toISOString();
-    const docData = {
+    const rawData = {
       ...tx,
       updatedAt: (tx as any).updatedAt || nowISO,
     };
+    const docData = sanitizeForFirestore(rawData);
 
     if (this.isOnlineState) {
       setDoc(doc(db, FIRESTORE_TX_COLLECTION, tx.id), docData, { merge: true }).catch(err => {
@@ -174,10 +176,11 @@ class SalesExpensesSyncService {
 
   public syncLoanUpsert(loan: LoanRecord) {
     const nowISO = new Date().toISOString();
-    const docData = {
+    const rawData = {
       ...loan,
       updatedAt: (loan as any).updatedAt || nowISO,
     };
+    const docData = sanitizeForFirestore(rawData);
 
     if (this.isOnlineState) {
       setDoc(doc(db, FIRESTORE_LOAN_COLLECTION, loan.id), docData, { merge: true }).catch(err => {
@@ -217,9 +220,9 @@ class SalesExpensesSyncService {
     this.setStatus('syncing');
 
     try {
+      this.setupRealtimeListeners();
       await this.flushPendingQueue();
       await this.runFullSync();
-      this.setupRealtimeListeners();
       this.setStatus('synced');
     } catch (err) {
       console.error('Initialization sync failed:', err);
@@ -249,7 +252,7 @@ class SalesExpensesSyncService {
       const batch = writeBatch(db);
       localTxs.forEach(tx => {
         const docRef = doc(db, FIRESTORE_TX_COLLECTION, tx.id);
-        batch.set(docRef, { ...tx, updatedAt: (tx as any).updatedAt || new Date().toISOString() }, { merge: true });
+        batch.set(docRef, sanitizeForFirestore({ ...tx, updatedAt: (tx as any).updatedAt || new Date().toISOString() }), { merge: true });
       });
       await batch.commit().catch(e => console.warn('Batch seed txs failed:', e));
       remoteTxs = localTxs;
@@ -278,7 +281,7 @@ class SalesExpensesSyncService {
       const batch = writeBatch(db);
       localLoans.forEach(l => {
         const docRef = doc(db, FIRESTORE_LOAN_COLLECTION, l.id);
-        batch.set(docRef, { ...l, updatedAt: (l as any).updatedAt || new Date().toISOString() }, { merge: true });
+        batch.set(docRef, sanitizeForFirestore({ ...l, updatedAt: (l as any).updatedAt || new Date().toISOString() }), { merge: true });
       });
       await batch.commit().catch(e => console.warn('Batch seed loans failed:', e));
       remoteLoans = localLoans;
@@ -303,13 +306,15 @@ class SalesExpensesSyncService {
 
     // 1. Transactions Listener - direct Firestore source of truth
     this.unsubscribeTxs = onSnapshot(collection(db, FIRESTORE_TX_COLLECTION), (snapshot) => {
-      const updatedTxs: Transaction[] = snapshot.docs.map(docSnap => docSnap.data() as Transaction);
-      updatedTxs.sort((a, b) => {
-        return new Date(b.date + ' ' + (b.time || '00:00')).getTime() - new Date(a.date + ' ' + (a.time || '00:00')).getTime();
-      });
-      saveTransactionsToStorage(updatedTxs, 'Realtime Cloud Sync');
-      if (this.onTransactionsUpdateCb) {
-        this.onTransactionsUpdateCb(updatedTxs);
+      if (!snapshot.empty) {
+        const updatedTxs: Transaction[] = snapshot.docs.map(docSnap => docSnap.data() as Transaction);
+        updatedTxs.sort((a, b) => {
+          return new Date(b.date + ' ' + (b.time || '00:00')).getTime() - new Date(a.date + ' ' + (a.time || '00:00')).getTime();
+        });
+        saveTransactionsToStorage(updatedTxs, 'Realtime Cloud Sync');
+        if (this.onTransactionsUpdateCb) {
+          this.onTransactionsUpdateCb(updatedTxs);
+        }
       }
     }, (err) => {
       console.warn('Realtime txs listener error:', err);
@@ -317,10 +322,12 @@ class SalesExpensesSyncService {
 
     // 2. Loans Listener - direct Firestore source of truth
     this.unsubscribeLoans = onSnapshot(collection(db, FIRESTORE_LOAN_COLLECTION), (snapshot) => {
-      const updatedLoans: LoanRecord[] = snapshot.docs.map(docSnap => docSnap.data() as LoanRecord);
-      saveStoredLoans(updatedLoans);
-      if (this.onLoansUpdateCb) {
-        this.onLoansUpdateCb(updatedLoans);
+      if (!snapshot.empty) {
+        const updatedLoans: LoanRecord[] = snapshot.docs.map(docSnap => docSnap.data() as LoanRecord);
+        saveStoredLoans(updatedLoans);
+        if (this.onLoansUpdateCb) {
+          this.onLoansUpdateCb(updatedLoans);
+        }
       }
     }, (err) => {
       console.warn('Realtime loans listener error:', err);
