@@ -1,6 +1,7 @@
 import {
   collection,
   doc,
+  getDoc,
   getDocs,
   setDoc,
   updateDoc,
@@ -829,20 +830,32 @@ export async function savePiggeryActiveBatch(batchId: string | null) {
 }
 
 export async function seedPiggeryIfEmpty(batches: any[], sales: any[], expenses: any[], activeBatchId: string | null) {
-  const batchSnap = await getDocs(collection(db, PIG_BATCHES_COL));
-  if (!batchSnap.empty) return; // Already has data, don't overwrite
+  try {
+    const seedDocRef = doc(db, 'piggery_settings', 'seed_initialized');
+    const seedSnap = await getDoc(seedDocRef);
+    if (seedSnap.exists()) return; // Already initialized once. Respect deletions.
 
-  for (const b of batches) {
-    await setDoc(doc(db, PIG_BATCHES_COL, b.id), sanitizeForFirestore(b));
-  }
-  for (const s of sales) {
-    await setDoc(doc(db, PIG_SALES_COL, s.id), sanitizeForFirestore(s));
-  }
-  for (const e of expenses) {
-    await setDoc(doc(db, PIG_EXPENSES_COL, e.id), sanitizeForFirestore(e));
-  }
-  if (activeBatchId) {
-    await savePiggeryActiveBatch(activeBatchId);
+    const batchSnap = await getDocs(collection(db, PIG_BATCHES_COL));
+    if (!batchSnap.empty) {
+      await setDoc(seedDocRef, { seededAt: new Date().toISOString() });
+      return;
+    }
+
+    for (const b of batches) {
+      await setDoc(doc(db, PIG_BATCHES_COL, b.id), sanitizeForFirestore(b));
+    }
+    for (const s of sales) {
+      await setDoc(doc(db, PIG_SALES_COL, s.id), sanitizeForFirestore(s));
+    }
+    for (const e of expenses) {
+      await setDoc(doc(db, PIG_EXPENSES_COL, e.id), sanitizeForFirestore(e));
+    }
+    if (activeBatchId) {
+      await savePiggeryActiveBatch(activeBatchId);
+    }
+    await setDoc(seedDocRef, { seededAt: new Date().toISOString() });
+  } catch (err) {
+    console.warn('Piggery seeding check error:', err);
   }
 }
 

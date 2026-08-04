@@ -1,13 +1,8 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { doc, onSnapshot } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import React, { useState, useEffect } from 'react';
 import { Batch, SaleEntry, ExpenseEntry, BatchSettlementSummary } from './types';
 import { INITIAL_BATCHES, INITIAL_SALES, INITIAL_EXPENSES } from './data/initialData';
 import { calculateBatchSettlement } from './utils/calculations';
 import {
-  saveSettingToFirestore,
-  getCollectionDocs,
-  COLLECTIONS,
   subscribePiggeryBatches,
   subscribePiggerySales,
   subscribePiggeryExpenses,
@@ -42,25 +37,7 @@ const STORAGE_KEYS = {
   ACTIVE_BATCH: 'piggery_tracker_active_batch_v1',
 };
 
-// Safe merger function to guarantee no entries are lost when merging local and cloud/storage states
-function mergeById<T extends { id: string }>(current: T[], incoming: T[]): T[] {
-  const map = new Map<string, T>();
-  if (Array.isArray(incoming)) {
-    incoming.forEach((item) => {
-      if (item && item.id) map.set(item.id, item);
-    });
-  }
-  if (Array.isArray(current)) {
-    current.forEach((item) => {
-      if (item && item.id) map.set(item.id, item);
-    });
-  }
-  return Array.from(map.values());
-}
-
 export const PiggeryTrackerModule: React.FC<PiggeryTrackerModuleProps> = ({ onExitModule }) => {
-  const isLoadedFromCloud = useRef(false);
-
   // State Initialization from Local Storage
   const [batches, setBatches] = useState<Batch[]>(() => {
     try {
@@ -108,7 +85,7 @@ export const PiggeryTrackerModule: React.FC<PiggeryTrackerModuleProps> = ({ onEx
     // 1. Subscribe to piggery_batches collection
     unsubs.push(
       subscribePiggeryBatches((data) => {
-        if (Array.isArray(data) && data.length > 0) {
+        if (Array.isArray(data)) {
           setBatches(data as Batch[]);
         }
       })
@@ -141,39 +118,7 @@ export const PiggeryTrackerModule: React.FC<PiggeryTrackerModuleProps> = ({ onEx
       })
     );
 
-    // Legacy doc listener for backwards compatibility
-    const docRef = doc(db, COLLECTIONS.SETTINGS, 'piggery_tracker_backup_state');
-    const legacyUnsub = onSnapshot(
-      docRef,
-      (snapshot) => {
-        if (snapshot.exists()) {
-          const data = snapshot.data();
-          if (data && data.value) {
-            const val = data.value;
-            if (Array.isArray(val.batches) && val.batches.length > 0) {
-              setBatches((prev) => mergeById(prev, val.batches));
-            }
-            if (Array.isArray(val.sales)) {
-              setSales((prev) => mergeById(prev, val.sales));
-            }
-            if (Array.isArray(val.expenses)) {
-              setExpenses((prev) => mergeById(prev, val.expenses));
-            }
-            if (val.activeBatchId) {
-              setActiveBatchId(val.activeBatchId);
-            }
-          }
-        }
-        isLoadedFromCloud.current = true;
-      },
-      (err) => {
-        console.warn('Real-time backup listener error for Piggery Tracker:', err);
-        isLoadedFromCloud.current = true;
-      }
-    );
-    unsubs.push(legacyUnsub);
-
-    // Seed initial data if Firestore collections are empty
+    // Seed initial data if Firestore collections are empty on first run
     seedPiggeryIfEmpty(INITIAL_BATCHES, INITIAL_SALES, INITIAL_EXPENSES, INITIAL_BATCHES[0]?.id || 'batch-01').catch(
       (e) => console.warn('Piggery seeding deferred:', e)
     );
@@ -183,22 +128,13 @@ export const PiggeryTrackerModule: React.FC<PiggeryTrackerModuleProps> = ({ onEx
     };
   }, []);
 
-  // Save to Local Storage and Firestore whenever data changes
+  // Sync to Local Storage whenever data changes (without triggering Firestore echo loops)
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEYS.BATCHES, JSON.stringify(batches));
       localStorage.setItem(STORAGE_KEYS.SALES, JSON.stringify(sales));
       localStorage.setItem(STORAGE_KEYS.EXPENSES, JSON.stringify(expenses));
       localStorage.setItem(STORAGE_KEYS.ACTIVE_BATCH, activeBatchId);
-
-      if (isLoadedFromCloud.current) {
-        saveSettingToFirestore('piggery_tracker_backup_state', {
-          batches,
-          sales,
-          expenses,
-          activeBatchId,
-        }).catch((e) => console.error('Error saving piggery state to Firestore', e));
-      }
     } catch {
       // ignore storage errors
     }
@@ -211,25 +147,25 @@ export const PiggeryTrackerModule: React.FC<PiggeryTrackerModuleProps> = ({ onEx
     }
   }, [batches, activeBatchId]);
 
-  // Sync state from storage on external updates (e.g. file import) without dropping existing state
+  // Sync state from storage on external updates (e.g. file import)
   const refreshFromStorage = () => {
     try {
       const savedBatches = localStorage.getItem(STORAGE_KEYS.BATCHES);
       if (savedBatches) {
         const parsed = JSON.parse(savedBatches);
-        if (Array.isArray(parsed)) setBatches((prev) => mergeById(prev, parsed));
+        if (Array.isArray(parsed)) setBatches(parsed);
       }
 
       const savedSales = localStorage.getItem(STORAGE_KEYS.SALES);
       if (savedSales) {
         const parsed = JSON.parse(savedSales);
-        if (Array.isArray(parsed)) setSales((prev) => mergeById(prev, parsed));
+        if (Array.isArray(parsed)) setSales(parsed);
       }
 
       const savedExpenses = localStorage.getItem(STORAGE_KEYS.EXPENSES);
       if (savedExpenses) {
         const parsed = JSON.parse(savedExpenses);
-        if (Array.isArray(parsed)) setExpenses((prev) => mergeById(prev, parsed));
+        if (Array.isArray(parsed)) setExpenses(parsed);
       }
 
       const savedActiveBatch = localStorage.getItem(STORAGE_KEYS.ACTIVE_BATCH);
@@ -274,7 +210,11 @@ export const PiggeryTrackerModule: React.FC<PiggeryTrackerModuleProps> = ({ onEx
     setBatches((prev) => prev.filter((b) => b.id !== id));
     setSales((prev) => prev.filter((s) => s.batchId !== id));
     setExpenses((prev) => prev.filter((e) => e.batchId !== id));
+
+    // Delete batch, associated sales and expenses from Firestore
     deletePiggeryBatch(id).catch(console.error);
+    sales.filter((s) => s.batchId === id).forEach((s) => deletePiggerySale(s.id).catch(console.error));
+    expenses.filter((e) => e.batchId === id).forEach((e) => deletePiggeryExpense(e.id).catch(console.error));
   };
 
   // CRUD Handlers - Sales
@@ -360,7 +300,7 @@ export const PiggeryTrackerModule: React.FC<PiggeryTrackerModuleProps> = ({ onEx
   };
 
   // Demo Data Reset
-  const handleResetToDefaults = () => {
+  const handleResetToDefaults = async () => {
     setBatches(INITIAL_BATCHES);
     setSales(INITIAL_SALES);
     setExpenses(INITIAL_EXPENSES);
@@ -371,15 +311,19 @@ export const PiggeryTrackerModule: React.FC<PiggeryTrackerModuleProps> = ({ onEx
       localStorage.setItem(STORAGE_KEYS.SALES, JSON.stringify(INITIAL_SALES));
       localStorage.setItem(STORAGE_KEYS.EXPENSES, JSON.stringify(INITIAL_EXPENSES));
       localStorage.setItem(STORAGE_KEYS.ACTIVE_BATCH, INITIAL_BATCHES[0].id);
-      saveSettingToFirestore('piggery_tracker_backup_state', {
-        batches: INITIAL_BATCHES,
-        sales: INITIAL_SALES,
-        expenses: INITIAL_EXPENSES,
-        activeBatchId: INITIAL_BATCHES[0].id,
-      });
-      seedPiggeryIfEmpty(INITIAL_BATCHES, INITIAL_SALES, INITIAL_EXPENSES, INITIAL_BATCHES[0].id);
-    } catch {
-      // ignore
+
+      for (const b of INITIAL_BATCHES) {
+        await savePiggeryBatch(b);
+      }
+      for (const s of INITIAL_SALES) {
+        await savePiggerySale(s);
+      }
+      for (const e of INITIAL_EXPENSES) {
+        await savePiggeryExpense(e);
+      }
+      await savePiggeryActiveBatch(INITIAL_BATCHES[0].id);
+    } catch (e) {
+      console.error('Error resetting piggery defaults', e);
     }
   };
 
