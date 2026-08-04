@@ -306,15 +306,13 @@ class SalesExpensesSyncService {
 
     // 1. Transactions Listener - direct Firestore source of truth
     this.unsubscribeTxs = onSnapshot(collection(db, FIRESTORE_TX_COLLECTION), (snapshot) => {
-      if (!snapshot.empty) {
-        const updatedTxs: Transaction[] = snapshot.docs.map(docSnap => docSnap.data() as Transaction);
-        updatedTxs.sort((a, b) => {
-          return new Date(b.date + ' ' + (b.time || '00:00')).getTime() - new Date(a.date + ' ' + (a.time || '00:00')).getTime();
-        });
-        saveTransactionsToStorage(updatedTxs, 'Realtime Cloud Sync');
-        if (this.onTransactionsUpdateCb) {
-          this.onTransactionsUpdateCb(updatedTxs);
-        }
+      const updatedTxs: Transaction[] = snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as Transaction));
+      updatedTxs.sort((a, b) => {
+        return new Date(b.date + ' ' + (b.time || '00:00')).getTime() - new Date(a.date + ' ' + (a.time || '00:00')).getTime();
+      });
+      saveTransactionsToStorage(updatedTxs, 'Realtime Cloud Sync');
+      if (this.onTransactionsUpdateCb) {
+        this.onTransactionsUpdateCb(updatedTxs);
       }
     }, (err) => {
       console.warn('Realtime txs listener error:', err);
@@ -322,12 +320,10 @@ class SalesExpensesSyncService {
 
     // 2. Loans Listener - direct Firestore source of truth
     this.unsubscribeLoans = onSnapshot(collection(db, FIRESTORE_LOAN_COLLECTION), (snapshot) => {
-      if (!snapshot.empty) {
-        const updatedLoans: LoanRecord[] = snapshot.docs.map(docSnap => docSnap.data() as LoanRecord);
-        saveStoredLoans(updatedLoans);
-        if (this.onLoansUpdateCb) {
-          this.onLoansUpdateCb(updatedLoans);
-        }
+      const updatedLoans: LoanRecord[] = snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as LoanRecord));
+      saveStoredLoans(updatedLoans);
+      if (this.onLoansUpdateCb) {
+        this.onLoansUpdateCb(updatedLoans);
       }
     }, (err) => {
       console.warn('Realtime loans listener error:', err);

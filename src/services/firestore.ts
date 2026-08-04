@@ -750,3 +750,100 @@ export async function getCollectionDocs<T = any>(colName: string): Promise<T[]> 
   }
 }
 
+// ============================================================
+// PIGGERY TRACKER FIRESTORE SYNC
+// ============================================================
+
+const PIG_BATCHES_COL = 'piggery_batches';
+const PIG_SALES_COL = 'piggery_sales';
+const PIG_EXPENSES_COL = 'piggery_expenses';
+
+export function subscribePiggeryBatches(callback: (batches: any[]) => void) {
+  const q = query(collection(db, PIG_BATCHES_COL), orderBy('startDate', 'desc'));
+  return onSnapshot(q, (snap) => {
+    const data = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    callback(data);
+  }, (err) => {
+    console.error('Piggery batches sync error:', err);
+  });
+}
+
+export function subscribePiggerySales(callback: (sales: any[]) => void) {
+  const q = query(collection(db, PIG_SALES_COL), orderBy('date', 'desc'));
+  return onSnapshot(q, (snap) => {
+    const data = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    callback(data);
+  }, (err) => {
+    console.error('Piggery sales sync error:', err);
+  });
+}
+
+export function subscribePiggeryExpenses(callback: (expenses: any[]) => void) {
+  const q = query(collection(db, PIG_EXPENSES_COL), orderBy('date', 'desc'));
+  return onSnapshot(q, (snap) => {
+    const data = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    callback(data);
+  }, (err) => {
+    console.error('Piggery expenses sync error:', err);
+  });
+}
+
+export function subscribePiggeryActiveBatch(callback: (batchId: string | null) => void) {
+  return onSnapshot(doc(db, 'piggery_settings', 'active_batch'), (snap) => {
+    if (snap.exists()) {
+      callback(snap.data().batchId || null);
+    } else {
+      callback(null);
+    }
+  }, (err) => {
+    console.error('Piggery active batch sync error:', err);
+  });
+}
+
+export async function savePiggeryBatch(batch: any) {
+  await setDoc(doc(db, PIG_BATCHES_COL, batch.id), sanitizeForFirestore(batch), { merge: true });
+}
+
+export async function deletePiggeryBatch(id: string) {
+  await deleteDoc(doc(db, PIG_BATCHES_COL, id));
+}
+
+export async function savePiggerySale(sale: any) {
+  await setDoc(doc(db, PIG_SALES_COL, sale.id), sanitizeForFirestore(sale), { merge: true });
+}
+
+export async function deletePiggerySale(id: string) {
+  await deleteDoc(doc(db, PIG_SALES_COL, id));
+}
+
+export async function savePiggeryExpense(expense: any) {
+  await setDoc(doc(db, PIG_EXPENSES_COL, expense.id), sanitizeForFirestore(expense), { merge: true });
+}
+
+export async function deletePiggeryExpense(id: string) {
+  await deleteDoc(doc(db, PIG_EXPENSES_COL, id));
+}
+
+export async function savePiggeryActiveBatch(batchId: string | null) {
+  await setDoc(doc(db, 'piggery_settings', 'active_batch'), sanitizeForFirestore({ batchId }), { merge: true });
+}
+
+export async function seedPiggeryIfEmpty(batches: any[], sales: any[], expenses: any[], activeBatchId: string | null) {
+  const batchSnap = await getDocs(collection(db, PIG_BATCHES_COL));
+  if (!batchSnap.empty) return; // Already has data, don't overwrite
+
+  for (const b of batches) {
+    await setDoc(doc(db, PIG_BATCHES_COL, b.id), sanitizeForFirestore(b));
+  }
+  for (const s of sales) {
+    await setDoc(doc(db, PIG_SALES_COL, s.id), sanitizeForFirestore(s));
+  }
+  for (const e of expenses) {
+    await setDoc(doc(db, PIG_EXPENSES_COL, e.id), sanitizeForFirestore(e));
+  }
+  if (activeBatchId) {
+    await savePiggeryActiveBatch(activeBatchId);
+  }
+}
+
+

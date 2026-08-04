@@ -186,22 +186,19 @@ export async function exportCompleteWorkspaceData(): Promise<void> {
   const vaultDoc = settings.find((s) => s.id === 'personal_vault_state' || s.key === 'personal_vault_state');
   const personalVaultData = vaultDoc?.value || {};
 
-  let piggeryData = { batches: [], sales: [], expenses: [], activeBatchId: '' };
-  let salesExpensesData = { transactions: [], loans: [] };
-  try {
-    piggeryData = {
-      batches: JSON.parse(localStorage.getItem('piggery_tracker_batches_v1') || '[]'),
-      sales: JSON.parse(localStorage.getItem('piggery_tracker_sales_v1') || '[]'),
-      expenses: JSON.parse(localStorage.getItem('piggery_tracker_expenses_v1') || '[]'),
-      activeBatchId: localStorage.getItem('piggery_tracker_active_batch_v1') || '',
-    };
-    salesExpensesData = {
-      transactions: JSON.parse(localStorage.getItem('sales_expenses_module_txs_v1') || '[]'),
-      loans: JSON.parse(localStorage.getItem('sales_expenses_module_loans_v1') || '[]'),
-    };
-  } catch {
-    // ignore
-  }
+  const piggeryDoc = settings.find((s) => s.id === 'piggery_tracker_backup_state' || s.key === 'piggery_tracker_backup_state');
+  const piggeryData = piggeryDoc?.value || {
+    batches: JSON.parse(localStorage.getItem('piggery_tracker_batches_v1') || '[]'),
+    sales: JSON.parse(localStorage.getItem('piggery_tracker_sales_v1') || '[]'),
+    expenses: JSON.parse(localStorage.getItem('piggery_tracker_expenses_v1') || '[]'),
+    activeBatchId: localStorage.getItem('piggery_tracker_active_batch_v1') || '',
+  };
+
+  const salesExpensesTxs = await getCollectionDocs(COLLECTIONS.SETTINGS).catch(() => []);
+  const salesExpensesData = {
+    transactions: JSON.parse(localStorage.getItem('sales_expenses_transactions') || localStorage.getItem('sales_expenses_module_txs_v1') || '[]'),
+    loans: JSON.parse(localStorage.getItem('sales_expenses_loans') || localStorage.getItem('sales_expenses_module_loans_v1') || '[]'),
+  };
 
   const workspacePayload = {
     workspaceName: 'Digital Workspace Studio',
