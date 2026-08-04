@@ -98,17 +98,17 @@ export const PiggeryTrackerModule: React.FC<PiggeryTrackerModuleProps> = ({ onEx
           const data = snapshot.data();
           if (data && data.value) {
             const val = data.value;
-            if (Array.isArray(val.batches) && val.batches.length > 0) {
-              setBatches((prev) => mergeById(prev, val.batches));
+            if (Array.isArray(val.batches)) {
+              setBatches(val.batches);
             }
-            if (Array.isArray(val.sales) && val.sales.length > 0) {
-              setSales((prev) => mergeById(prev, val.sales));
+            if (Array.isArray(val.sales)) {
+              setSales(val.sales);
             }
-            if (Array.isArray(val.expenses) && val.expenses.length > 0) {
-              setExpenses((prev) => mergeById(prev, val.expenses));
+            if (Array.isArray(val.expenses)) {
+              setExpenses(val.expenses);
             }
             if (val.activeBatchId) {
-              setActiveBatchId((prev) => prev || val.activeBatchId);
+              setActiveBatchId(val.activeBatchId);
             }
           }
         }

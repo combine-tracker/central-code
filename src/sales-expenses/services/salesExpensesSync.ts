@@ -237,123 +237,60 @@ class SalesExpensesSyncService {
 
     // 1. Fetch Remote Transactions
     const txSnap = await getDocs(collection(db, FIRESTORE_TX_COLLECTION));
-    const remoteTxsMap = new Map<string, Transaction & { updatedAt?: string }>();
+    let remoteTxs: Transaction[] = [];
     txSnap.forEach(d => {
-      remoteTxsMap.set(d.id, d.data() as Transaction & { updatedAt?: string });
+      remoteTxs.push(d.data() as Transaction);
     });
 
-    // 2. Load Local Transactions
     const localTxs = loadStoredTransactions();
-    const localTxsMap = new Map<string, Transaction & { updatedAt?: string }>();
-    localTxs.forEach(t => localTxsMap.set(t.id, t));
 
-    // 3. Bi-directional Merge for Transactions
-    const mergedTxsMap = new Map<string, Transaction>();
-    const txsToUpload: Transaction[] = [];
-
-    localTxs.forEach(localTx => {
-      const remoteTx = remoteTxsMap.get(localTx.id);
-      if (!remoteTx) {
-        mergedTxsMap.set(localTx.id, localTx);
-        txsToUpload.push(localTx);
-      } else {
-        const localTime = new Date((localTx as any).updatedAt || localTx.createdAt || 0).getTime();
-        const remoteTime = new Date(remoteTx.updatedAt || remoteTx.createdAt || 0).getTime();
-
-        if (localTime >= remoteTime) {
-          mergedTxsMap.set(localTx.id, localTx);
-          if (localTime > remoteTime) {
-            txsToUpload.push(localTx);
-          }
-        } else {
-          mergedTxsMap.set(localTx.id, remoteTx);
-        }
-      }
-    });
-
-    remoteTxsMap.forEach((remoteTx, id) => {
-      if (!localTxsMap.has(id)) {
-        mergedTxsMap.set(id, remoteTx);
-      }
-    });
-
-    const finalMergedTxs = Array.from(mergedTxsMap.values()).sort((a, b) => {
-      return new Date(b.date + ' ' + (b.time || '00:00')).getTime() - new Date(a.date + ' ' + (a.time || '00:00')).getTime();
-    });
-
-    saveTransactionsToStorage(finalMergedTxs, 'Cloud Sync Merge');
-    if (this.onTransactionsUpdateCb) {
-      this.onTransactionsUpdateCb(finalMergedTxs);
-    }
-
-    if (txsToUpload.length > 0) {
+    if (remoteTxs.length === 0 && localTxs.length > 0) {
+      // Seed initial local transactions to Firestore if remote is brand new
       const batch = writeBatch(db);
-      txsToUpload.forEach(tx => {
+      localTxs.forEach(tx => {
         const docRef = doc(db, FIRESTORE_TX_COLLECTION, tx.id);
         batch.set(docRef, { ...tx, updatedAt: (tx as any).updatedAt || new Date().toISOString() }, { merge: true });
       });
-      await batch.commit().catch(e => console.warn('Batch upload txs failed:', e));
+      await batch.commit().catch(e => console.warn('Batch seed txs failed:', e));
+      remoteTxs = localTxs;
     }
 
-    // 4. Fetch Remote Loans
+    remoteTxs.sort((a, b) => {
+      return new Date(b.date + ' ' + (b.time || '00:00')).getTime() - new Date(a.date + ' ' + (a.time || '00:00')).getTime();
+    });
+
+    saveTransactionsToStorage(remoteTxs, 'Cloud Sync');
+    if (this.onTransactionsUpdateCb) {
+      this.onTransactionsUpdateCb(remoteTxs);
+    }
+
+    // 2. Fetch Remote Loans
     const loanSnap = await getDocs(collection(db, FIRESTORE_LOAN_COLLECTION));
-    const remoteLoansMap = new Map<string, LoanRecord & { updatedAt?: string }>();
+    let remoteLoans: LoanRecord[] = [];
     loanSnap.forEach(d => {
-      remoteLoansMap.set(d.id, d.data() as LoanRecord & { updatedAt?: string });
+      remoteLoans.push(d.data() as LoanRecord);
     });
 
-    // 5. Load Local Loans
     const localLoans = loadStoredLoans();
-    const localLoansMap = new Map<string, LoanRecord & { updatedAt?: string }>();
-    localLoans.forEach(l => localLoansMap.set(l.id, l));
 
-    // 6. Bi-directional Merge for Loans
-    const mergedLoansMap = new Map<string, LoanRecord>();
-    const loansToUpload: LoanRecord[] = [];
-
-    localLoans.forEach(localLoan => {
-      const remoteLoan = remoteLoansMap.get(localLoan.id);
-      if (!remoteLoan) {
-        mergedLoansMap.set(localLoan.id, localLoan);
-        loansToUpload.push(localLoan);
-      } else {
-        const localTime = new Date((localLoan as any).updatedAt || localLoan.createdAt || 0).getTime();
-        const remoteTime = new Date(remoteLoan.updatedAt || remoteLoan.createdAt || 0).getTime();
-
-        if (localTime >= remoteTime) {
-          mergedLoansMap.set(localLoan.id, localLoan);
-          if (localTime > remoteTime) {
-            loansToUpload.push(localLoan);
-          }
-        } else {
-          mergedLoansMap.set(localLoan.id, remoteLoan);
-        }
-      }
-    });
-
-    remoteLoansMap.forEach((remoteLoan, id) => {
-      if (!localLoansMap.has(id)) {
-        mergedLoansMap.set(id, remoteLoan);
-      }
-    });
-
-    const finalMergedLoans = Array.from(mergedLoansMap.values());
-    saveStoredLoans(finalMergedLoans);
-    if (this.onLoansUpdateCb) {
-      this.onLoansUpdateCb(finalMergedLoans);
-    }
-
-    if (loansToUpload.length > 0) {
+    if (remoteLoans.length === 0 && localLoans.length > 0) {
+      // Seed initial local loans to Firestore if remote is brand new
       const batch = writeBatch(db);
-      loansToUpload.forEach(l => {
+      localLoans.forEach(l => {
         const docRef = doc(db, FIRESTORE_LOAN_COLLECTION, l.id);
         batch.set(docRef, { ...l, updatedAt: (l as any).updatedAt || new Date().toISOString() }, { merge: true });
       });
-      await batch.commit().catch(e => console.warn('Batch upload loans failed:', e));
+      await batch.commit().catch(e => console.warn('Batch seed loans failed:', e));
+      remoteLoans = localLoans;
+    }
+
+    saveStoredLoans(remoteLoans);
+    if (this.onLoansUpdateCb) {
+      this.onLoansUpdateCb(remoteLoans);
     }
 
     this.isInitialSyncComplete = true;
-    return { txs: finalMergedTxs, loans: finalMergedLoans };
+    return { txs: remoteTxs, loans: remoteLoans };
   }
 
   // --- Real-time Listeners for Multi-device Synchronization ---
@@ -364,75 +301,26 @@ class SalesExpensesSyncService {
     if (this.unsubscribeTxs) this.unsubscribeTxs();
     if (this.unsubscribeLoans) this.unsubscribeLoans();
 
-    // 1. Transactions Listener
+    // 1. Transactions Listener - direct Firestore source of truth
     this.unsubscribeTxs = onSnapshot(collection(db, FIRESTORE_TX_COLLECTION), (snapshot) => {
-      let changed = false;
-      const currentLocal = loadStoredTransactions();
-      const localMap = new Map(currentLocal.map(t => [t.id, t]));
-
-      snapshot.docs.forEach(docSnap => {
-        const remoteData = docSnap.data() as Transaction & { updatedAt?: string };
-        const id = docSnap.id;
-        const localItem = localMap.get(id);
-
-        if (!localItem) {
-          localMap.set(id, remoteData);
-          changed = true;
-        } else {
-          const localTime = new Date((localItem as any).updatedAt || localItem.createdAt || 0).getTime();
-          const remoteTime = new Date(remoteData.updatedAt || remoteData.createdAt || 0).getTime();
-
-          if (remoteTime >= localTime && JSON.stringify(localItem) !== JSON.stringify(remoteData)) {
-            localMap.set(id, remoteData);
-            changed = true;
-          }
-        }
+      const updatedTxs: Transaction[] = snapshot.docs.map(docSnap => docSnap.data() as Transaction);
+      updatedTxs.sort((a, b) => {
+        return new Date(b.date + ' ' + (b.time || '00:00')).getTime() - new Date(a.date + ' ' + (a.time || '00:00')).getTime();
       });
-
-      if (changed || snapshot.docs.length !== localMap.size) {
-        const updatedTxs = Array.from(localMap.values()).sort((a, b) => {
-          return new Date(b.date + ' ' + (b.time || '00:00')).getTime() - new Date(a.date + ' ' + (a.time || '00:00')).getTime();
-        });
-        saveTransactionsToStorage(updatedTxs, 'Realtime Cloud Sync');
-        if (this.onTransactionsUpdateCb) {
-          this.onTransactionsUpdateCb(updatedTxs);
-        }
+      saveTransactionsToStorage(updatedTxs, 'Realtime Cloud Sync');
+      if (this.onTransactionsUpdateCb) {
+        this.onTransactionsUpdateCb(updatedTxs);
       }
     }, (err) => {
       console.warn('Realtime txs listener error:', err);
     });
 
-    // 2. Loans Listener
+    // 2. Loans Listener - direct Firestore source of truth
     this.unsubscribeLoans = onSnapshot(collection(db, FIRESTORE_LOAN_COLLECTION), (snapshot) => {
-      let changed = false;
-      const currentLocal = loadStoredLoans();
-      const localMap = new Map(currentLocal.map(l => [l.id, l]));
-
-      snapshot.docs.forEach(docSnap => {
-        const remoteData = docSnap.data() as LoanRecord & { updatedAt?: string };
-        const id = docSnap.id;
-        const localItem = localMap.get(id);
-
-        if (!localItem) {
-          localMap.set(id, remoteData);
-          changed = true;
-        } else {
-          const localTime = new Date((localItem as any).updatedAt || localItem.createdAt || 0).getTime();
-          const remoteTime = new Date(remoteData.updatedAt || remoteData.createdAt || 0).getTime();
-
-          if (remoteTime >= localTime && JSON.stringify(localItem) !== JSON.stringify(remoteData)) {
-            localMap.set(id, remoteData);
-            changed = true;
-          }
-        }
-      });
-
-      if (changed || snapshot.docs.length !== localMap.size) {
-        const updatedLoans = Array.from(localMap.values());
-        saveStoredLoans(updatedLoans);
-        if (this.onLoansUpdateCb) {
-          this.onLoansUpdateCb(updatedLoans);
-        }
+      const updatedLoans: LoanRecord[] = snapshot.docs.map(docSnap => docSnap.data() as LoanRecord);
+      saveStoredLoans(updatedLoans);
+      if (this.onLoansUpdateCb) {
+        this.onLoansUpdateCb(updatedLoans);
       }
     }, (err) => {
       console.warn('Realtime loans listener error:', err);

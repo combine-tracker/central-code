@@ -89,15 +89,11 @@ export function subscribeVaultDataFromFirestore(callback: (state: PersonalVaultS
         const data = snapshot.data();
         if (data && data.value) {
           const synced = parseVaultSnapshot(data.value);
-          const currentUpdated = memoryVaultState?._lastUpdated || 0;
-          // Only update state if remote timestamp is newer or memory state is empty
-          if (!memoryVaultState || synced._lastUpdated >= currentUpdated) {
-            memoryVaultState = synced;
-            try {
-              localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(synced));
-            } catch {}
-            callback(synced);
-          }
+          memoryVaultState = synced;
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(synced));
+          } catch {}
+          callback(synced);
         }
       }
     },
