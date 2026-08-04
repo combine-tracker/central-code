@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { db } from '../lib/firebase';
 import { Batch, SaleEntry, ExpenseEntry, BatchSettlementSummary } from './types';
 import { INITIAL_BATCHES, INITIAL_SALES, INITIAL_EXPENSES } from './data/initialData';
 import { calculateBatchSettlement } from './utils/calculations';
@@ -83,44 +85,48 @@ export const PiggeryTrackerModule: React.FC<PiggeryTrackerModuleProps> = ({ onEx
   const [activeTab, setActiveTab] = useState<NavTabType>('dashboard');
   const [isNewBatchModalOpen, setIsNewBatchModalOpen] = useState<boolean>(false);
 
-  // Load from Firestore on initial mount to restore user data across devices/sessions without wiping local entries
+  // Load and subscribe to real-time Firestore updates for multi-device auto sync
   useEffect(() => {
     let isMounted = true;
-    async function loadCloudState() {
-      try {
-        const settings = await getCollectionDocs(COLLECTIONS.SETTINGS);
+    const docRef = doc(db, COLLECTIONS.SETTINGS, 'piggery_tracker_backup_state');
+
+    const unsubscribe = onSnapshot(
+      docRef,
+      (snapshot) => {
         if (!isMounted) return;
-        const backupDoc = settings.find(
-          (s: any) => s.id === 'piggery_tracker_backup_state' || s.key === 'piggery_tracker_backup_state'
-        );
-        if (backupDoc && backupDoc.value) {
-          const val = backupDoc.value;
-          if (Array.isArray(val.batches) && val.batches.length > 0) {
-            setBatches((prev) => mergeById(prev, val.batches));
-          }
-          if (Array.isArray(val.sales) && val.sales.length > 0) {
-            setSales((prev) => mergeById(prev, val.sales));
-          }
-          if (Array.isArray(val.expenses) && val.expenses.length > 0) {
-            setExpenses((prev) => mergeById(prev, val.expenses));
-          }
-          if (val.activeBatchId) {
-            setActiveBatchId((prev) => prev || val.activeBatchId);
+        if (snapshot.exists()) {
+          const data = snapshot.data();
+          if (data && data.value) {
+            const val = data.value;
+            if (Array.isArray(val.batches) && val.batches.length > 0) {
+              setBatches((prev) => mergeById(prev, val.batches));
+            }
+            if (Array.isArray(val.sales) && val.sales.length > 0) {
+              setSales((prev) => mergeById(prev, val.sales));
+            }
+            if (Array.isArray(val.expenses) && val.expenses.length > 0) {
+              setExpenses((prev) => mergeById(prev, val.expenses));
+            }
+            if (val.activeBatchId) {
+              setActiveBatchId((prev) => prev || val.activeBatchId);
+            }
           }
         }
-      } catch (err) {
-        console.warn('Unable to load piggery backup state from cloud:', err);
-      } finally {
+        isLoadedFromCloud.current = true;
+      },
+      (err) => {
+        console.warn('Real-time listener error for Piggery Tracker:', err);
         isLoadedFromCloud.current = true;
       }
-    }
-    loadCloudState();
+    );
+
     return () => {
       isMounted = false;
+      unsubscribe();
     };
   }, []);
 
-  // Save to Local Storage and Firestore whenever data changes
+  // Save to Local Storage and Firestore whenever data changes (only after initial cloud load)
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEYS.BATCHES, JSON.stringify(batches));
@@ -128,13 +134,15 @@ export const PiggeryTrackerModule: React.FC<PiggeryTrackerModuleProps> = ({ onEx
       localStorage.setItem(STORAGE_KEYS.EXPENSES, JSON.stringify(expenses));
       localStorage.setItem(STORAGE_KEYS.ACTIVE_BATCH, activeBatchId);
 
-      // Persist to Cloud Firestore database safely
-      saveSettingToFirestore('piggery_tracker_backup_state', {
-        batches,
-        sales,
-        expenses,
-        activeBatchId,
-      }).catch((e) => console.error('Error saving piggery state to Firestore', e));
+      // Only persist to Cloud Firestore after cloud data has been loaded to avoid overwriting remote state
+      if (isLoadedFromCloud.current) {
+        saveSettingToFirestore('piggery_tracker_backup_state', {
+          batches,
+          sales,
+          expenses,
+          activeBatchId,
+        }).catch((e) => console.error('Error saving piggery state to Firestore', e));
+      }
     } catch {
       // ignore storage errors
     }

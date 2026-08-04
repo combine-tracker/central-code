@@ -366,39 +366,30 @@ class SalesExpensesSyncService {
 
     // 1. Transactions Listener
     this.unsubscribeTxs = onSnapshot(collection(db, FIRESTORE_TX_COLLECTION), (snapshot) => {
-      if (!this.isInitialSyncComplete) return;
-
       let changed = false;
       const currentLocal = loadStoredTransactions();
       const localMap = new Map(currentLocal.map(t => [t.id, t]));
 
-      snapshot.docChanges().forEach(change => {
-        const remoteData = change.doc.data() as Transaction & { updatedAt?: string };
-        const id = change.doc.id;
+      snapshot.docs.forEach(docSnap => {
+        const remoteData = docSnap.data() as Transaction & { updatedAt?: string };
+        const id = docSnap.id;
+        const localItem = localMap.get(id);
 
-        if (change.type === 'added' || change.type === 'modified') {
-          const localItem = localMap.get(id);
-          if (!localItem) {
+        if (!localItem) {
+          localMap.set(id, remoteData);
+          changed = true;
+        } else {
+          const localTime = new Date((localItem as any).updatedAt || localItem.createdAt || 0).getTime();
+          const remoteTime = new Date(remoteData.updatedAt || remoteData.createdAt || 0).getTime();
+
+          if (remoteTime >= localTime && JSON.stringify(localItem) !== JSON.stringify(remoteData)) {
             localMap.set(id, remoteData);
-            changed = true;
-          } else {
-            const localTime = new Date((localItem as any).updatedAt || localItem.createdAt || 0).getTime();
-            const remoteTime = new Date(remoteData.updatedAt || remoteData.createdAt || 0).getTime();
-
-            if (remoteTime > localTime) {
-              localMap.set(id, remoteData);
-              changed = true;
-            }
-          }
-        } else if (change.type === 'removed') {
-          if (localMap.has(id)) {
-            localMap.delete(id);
             changed = true;
           }
         }
       });
 
-      if (changed) {
+      if (changed || snapshot.docs.length !== localMap.size) {
         const updatedTxs = Array.from(localMap.values()).sort((a, b) => {
           return new Date(b.date + ' ' + (b.time || '00:00')).getTime() - new Date(a.date + ' ' + (a.time || '00:00')).getTime();
         });
@@ -413,39 +404,30 @@ class SalesExpensesSyncService {
 
     // 2. Loans Listener
     this.unsubscribeLoans = onSnapshot(collection(db, FIRESTORE_LOAN_COLLECTION), (snapshot) => {
-      if (!this.isInitialSyncComplete) return;
-
       let changed = false;
       const currentLocal = loadStoredLoans();
       const localMap = new Map(currentLocal.map(l => [l.id, l]));
 
-      snapshot.docChanges().forEach(change => {
-        const remoteData = change.doc.data() as LoanRecord & { updatedAt?: string };
-        const id = change.doc.id;
+      snapshot.docs.forEach(docSnap => {
+        const remoteData = docSnap.data() as LoanRecord & { updatedAt?: string };
+        const id = docSnap.id;
+        const localItem = localMap.get(id);
 
-        if (change.type === 'added' || change.type === 'modified') {
-          const localItem = localMap.get(id);
-          if (!localItem) {
+        if (!localItem) {
+          localMap.set(id, remoteData);
+          changed = true;
+        } else {
+          const localTime = new Date((localItem as any).updatedAt || localItem.createdAt || 0).getTime();
+          const remoteTime = new Date(remoteData.updatedAt || remoteData.createdAt || 0).getTime();
+
+          if (remoteTime >= localTime && JSON.stringify(localItem) !== JSON.stringify(remoteData)) {
             localMap.set(id, remoteData);
-            changed = true;
-          } else {
-            const localTime = new Date((localItem as any).updatedAt || localItem.createdAt || 0).getTime();
-            const remoteTime = new Date(remoteData.updatedAt || remoteData.createdAt || 0).getTime();
-
-            if (remoteTime > localTime) {
-              localMap.set(id, remoteData);
-              changed = true;
-            }
-          }
-        } else if (change.type === 'removed') {
-          if (localMap.has(id)) {
-            localMap.delete(id);
             changed = true;
           }
         }
       });
 
-      if (changed) {
+      if (changed || snapshot.docs.length !== localMap.size) {
         const updatedLoans = Array.from(localMap.values());
         saveStoredLoans(updatedLoans);
         if (this.onLoansUpdateCb) {

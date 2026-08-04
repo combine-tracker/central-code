@@ -59,6 +59,7 @@ import {
   loadVaultDataFromLocal,
   saveVaultDataToLocal,
   syncVaultDataFromFirestore,
+  subscribeVaultDataFromFirestore,
 } from './vaultStorage';
 
 interface PersonalVaultModuleProps {
@@ -109,11 +110,17 @@ export const PersonalVaultModule: React.FC<PersonalVaultModuleProps> = ({
     }, 3000);
   };
 
-  // Sync with Firestore on mount
+  // Sync with Firestore on mount and setup real-time listener for multi-device sync
   useEffect(() => {
     syncVaultDataFromFirestore().then((synced) => {
       if (synced) setVaultState(synced);
     });
+    const unsubscribe = subscribeVaultDataFromFirestore((syncedState) => {
+      setVaultState(syncedState);
+    });
+    return () => {
+      unsubscribe();
+    };
   }, []);
 
   // Save changes locally and sync

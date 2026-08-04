@@ -84,12 +84,19 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
   throw new Error(JSON.stringify(errInfo));
 }
 
-// Helper to remove `undefined` values before writing to Firestore
-function sanitizeForFirestore<T>(data: T): T {
+// Helper to remove `undefined` values and transform nested arrays before writing to Firestore
+export function sanitizeForFirestore<T>(data: T): T {
   if (data === undefined) return null as any;
   if (data === null || typeof data !== 'object') return data;
   if (Array.isArray(data)) {
-    return data.map((item) => sanitizeForFirestore(item)) as any;
+    return data.map((item) => {
+      if (Array.isArray(item)) {
+        // Firestore does not support nested arrays (Array<Array<T>>)
+        // Wrap nested array as an object { cells: [...] }
+        return { cells: sanitizeForFirestore(item) };
+      }
+      return sanitizeForFirestore(item);
+    }) as any;
   }
   const cleaned: Record<string, any> = {};
   for (const [key, value] of Object.entries(data)) {
@@ -98,6 +105,24 @@ function sanitizeForFirestore<T>(data: T): T {
     }
   }
   return cleaned as T;
+}
+
+// Helper to restore nested arrays when reading from Firestore
+export function restoreFromFirestore<T>(data: T): T {
+  if (data === null || data === undefined || typeof data !== 'object') return data;
+  if (Array.isArray(data)) {
+    return data.map((item) => {
+      if (item && typeof item === 'object' && 'cells' in item && Array.isArray((item as any).cells)) {
+        return restoreFromFirestore((item as any).cells);
+      }
+      return restoreFromFirestore(item);
+    }) as any;
+  }
+  const restored: Record<string, any> = {};
+  for (const [key, value] of Object.entries(data)) {
+    restored[key] = restoreFromFirestore(value);
+  }
+  return restored as T;
 }
 
 // Collections Names
@@ -492,7 +517,7 @@ export function subscribeDownloadableFiles(callback: (files: DownloadableFileIte
     (snapshot) => {
       const list: DownloadableFileItem[] = [];
       snapshot.forEach((doc) => {
-        list.push(doc.data() as DownloadableFileItem);
+        list.push(restoreFromFirestore(doc.data()) as DownloadableFileItem);
       });
       callback(list);
     },
@@ -602,7 +627,7 @@ export function subscribeSettings(callback: (settings: Record<string, any>) => v
       snapshot.forEach((doc) => {
         const data = doc.data();
         if (data.key) {
-          dict[data.key] = data.value;
+          dict[data.key] = restoreFromFirestore(data.value);
         }
       });
       callback(dict);
@@ -716,7 +741,7 @@ export async function getCollectionDocs<T = any>(colName: string): Promise<T[]> 
     const snap = await getDocs(collection(db, colName));
     const list: T[] = [];
     snap.forEach((docItem) => {
-      list.push(docItem.data() as T);
+      list.push(restoreFromFirestore(docItem.data()) as T);
     });
     return list;
   } catch (error) {
