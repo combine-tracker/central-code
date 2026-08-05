@@ -3,8 +3,6 @@ import { PublishingStudio } from './components/PublishingStudio';
 import { DigitalResources } from './components/DigitalResources';
 import { OSFactoryModule } from './os-factory/OSFactoryModule';
 import { PersonalVaultModule } from './personal-vault/PersonalVaultModule';
-import { PiggeryTrackerModule } from './piggery-tracker/PiggeryTrackerModule';
-import { SalesExpensesModule } from './sales-expenses/SalesExpensesModule';
 import { GlobalHeader } from './components/GlobalHeader';
 import { UnifiedExitModal, getModuleName } from './components/UnifiedExitModal';
 import { ExitedScreen } from './components/ExitedScreen';
@@ -13,7 +11,7 @@ import { PWAInstallBanner } from './components/PWAInstallBanner';
 import { PWASettingsModal } from './components/PWASettingsModal';
 import { IOSInstallGuideModal } from './components/IOSInstallGuideModal';
 
-export type AppModule = 'publishing-studio' | 'digital-resources' | 'os-factory' | 'personal-vault' | 'piggery-tracker' | 'sales-expenses';
+export type AppModule = 'publishing-studio' | 'digital-resources' | 'os-factory' | 'personal-vault';
 
 export default function App() {
   const [activeModule, setActiveModule] = useState<AppModule>('publishing-studio');
@@ -108,8 +106,6 @@ export default function App() {
         {activeModule === 'digital-resources' && <DigitalResources />}
         {activeModule === 'os-factory' && <OSFactoryModule />}
         {activeModule === 'personal-vault' && <PersonalVaultModule searchQuery={searchQuery} />}
-        {activeModule === 'piggery-tracker' && <PiggeryTrackerModule onExitModule={() => setIsExitModalOpen(true)} />}
-        {activeModule === 'sales-expenses' && <SalesExpensesModule onExitModule={() => setIsExitModalOpen(true)} />}
       </div>
 
       {/* PWA Settings & Storage Info Modal */}

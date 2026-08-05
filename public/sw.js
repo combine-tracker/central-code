@@ -45,6 +45,9 @@ self.addEventListener('fetch', (event) => {
   // Skip handling non-http(s) or browser extension schemes
   if (!url.protocol.startsWith('http')) return;
 
+  // Do not intercept or cache Firebase/Firestore requests
+  if (url.hostname.includes('firestore') || url.hostname.includes('firebase')) return;
+
   // Static Assets (JS, CSS, Images, Fonts) -> Cache First / Stale While Revalidate
   if (
     url.pathname.endsWith('.js') ||

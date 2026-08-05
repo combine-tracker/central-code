@@ -7,10 +7,8 @@ import {
   PromptItem,
   ProductProgress,
 } from '../types';
-import { Transaction } from '../sales-expenses/types';
 import { DetailedAITool } from '../data/aiDirectoryData';
 import { AppModule } from '../App';
-import { Batch, SaleEntry, ExpenseEntry, PiggyPart, ExpenseCategory } from '../piggery-tracker/types';
 import {
   COLLECTIONS,
   getCollectionDocs,
@@ -22,10 +20,6 @@ import {
   savePromptToFirestore,
   saveDigitalResourceToFirestore,
   saveSettingToFirestore,
-  savePiggeryBatch,
-  savePiggerySale,
-  savePiggeryExpense,
-  savePiggeryActiveBatch,
   resetFirestoreToDefaults,
 } from '../services/firestore';
 import { appConfig } from '../os-factory/config/app.config';
@@ -115,45 +109,6 @@ export async function exportCurrentModuleData(activeModule: AppModule): Promise<
       personalVault: localVault,
     };
     downloadJSONFile(payload, `personal_vault_export_${dateStr}.json`);
-  } else if (activeModule === 'piggery-tracker') {
-    const [batches, sales, expenses, settings] = await Promise.all([
-      getCollectionDocs<Batch>(COLLECTIONS.PIGGERY_BATCHES).catch(() => []),
-      getCollectionDocs<SaleEntry>(COLLECTIONS.PIGGERY_SALES).catch(() => []),
-      getCollectionDocs<ExpenseEntry>(COLLECTIONS.PIGGERY_EXPENSES).catch(() => []),
-      getCollectionDocs(COLLECTIONS.SETTINGS).catch(() => []),
-    ]);
-
-    const activeBatchDoc = settings.find((s) => s.id === 'piggery_active_batch' || s.key === 'piggery_active_batch');
-    const activeBatchId = activeBatchDoc?.value || (batches[0]?.id || 'batch-01');
-
-    const payload = {
-      module: 'Piggery Monitoring & Settlement',
-      exportedAt: new Date().toISOString(),
-      piggeryTracker: {
-        batches,
-        sales,
-        expenses,
-        activeBatchId,
-      },
-    };
-    downloadJSONFile(payload, `piggery_tracker_export_${dateStr}.json`);
-  } else if (activeModule === 'sales-expenses') {
-    const [transactions, settings] = await Promise.all([
-      getCollectionDocs<Transaction>(COLLECTIONS.SALES_EXPENSES_TXS).catch(() => []),
-      getCollectionDocs(COLLECTIONS.SETTINGS).catch(() => []),
-    ]);
-    const loansDoc = settings.find((s) => s.id === 'sales_expenses_loans_v1');
-    const loans = loansDoc?.value || [];
-
-    const payload = {
-      module: 'Sales & Expenses Monitoring',
-      exportedAt: new Date().toISOString(),
-      salesExpenses: {
-        transactions,
-        loans,
-      },
-    };
-    downloadJSONFile(payload, `sales_expenses_export_${dateStr}.json`);
   }
 }
 
@@ -186,21 +141,6 @@ export async function exportCompleteWorkspaceData(): Promise<void> {
   const vaultDoc = settings.find((s) => s.id === 'personal_vault_state' || s.key === 'personal_vault_state');
   const personalVaultData = vaultDoc?.value || {};
 
-  const piggeryDoc = settings.find((s) => s.id === 'piggery_tracker_backup_state' || s.key === 'piggery_tracker_backup_state');
-  const piggeryData = piggeryDoc?.value || {
-    batches: await getCollectionDocs(COLLECTIONS.PIGGERY_BATCHES).catch(() => []),
-    sales: await getCollectionDocs(COLLECTIONS.PIGGERY_SALES).catch(() => []),
-    expenses: await getCollectionDocs(COLLECTIONS.PIGGERY_EXPENSES).catch(() => []),
-    activeBatchId: 'batch-01',
-  };
-
-  const salesExpensesTxs = await getCollectionDocs(COLLECTIONS.SALES_EXPENSES_TXS).catch(() => []);
-  const salesExpensesLoansDoc = settings.find((s) => s.id === 'sales_expenses_loans_v1');
-  const salesExpensesData = {
-    transactions: salesExpensesTxs,
-    loans: salesExpensesLoansDoc?.value || [],
-  };
-
   const workspacePayload = {
     workspaceName: 'Digital Workspace Studio',
     version: '2.0.0',
@@ -223,8 +163,6 @@ export async function exportCompleteWorkspaceData(): Promise<void> {
       settings,
     },
     personalVault: personalVaultData,
-    piggeryTracker: piggeryData,
-    salesExpenses: salesExpensesData,
   };
 
   downloadJSONFile(workspacePayload, `complete_workspace_backup_${dateStr}.json`);
@@ -372,140 +310,6 @@ export async function importWorkspaceFile(
             };
             await saveProductToFirestore(newProduct);
           }
-        } else if (activeModule === 'piggery-tracker' || rows.some((row) => row.buyerName || row.buyer || row.piggyPart || row.kilosSold || row.kilos || row.ownerPrice || row.category || row.amount)) {
-          let currentBatches: Batch[] = [];
-          let currentSales: SaleEntry[] = [];
-          let currentExpenses: ExpenseEntry[] = [];
-          let activeBatchId = 'batch-01';
-
-          try {
-            currentBatches = await getCollectionDocs<Batch>(COLLECTIONS.PIGGERY_BATCHES).catch(() => []);
-            currentSales = await getCollectionDocs<SaleEntry>(COLLECTIONS.PIGGERY_SALES).catch(() => []);
-            currentExpenses = await getCollectionDocs<ExpenseEntry>(COLLECTIONS.PIGGERY_EXPENSES).catch(() => []);
-          } catch {
-            // fallback
-          }
-
-          if (currentBatches.length === 0) {
-            currentBatches = [
-              {
-                id: 'batch-01',
-                tag: 'Batch #01 - Active',
-                date: new Date().toISOString().slice(0, 10),
-                status: 'Active',
-                createdAt: new Date().toISOString(),
-              },
-            ];
-            activeBatchId = 'batch-01';
-          }
-
-          let addedSalesCount = 0;
-          let addedExpensesCount = 0;
-          let addedBatchesCount = 0;
-
-          for (let i = 0; i < rows.length; i++) {
-            const row = rows[i];
-            const r: Record<string, string> = {};
-            Object.keys(row).forEach((k) => {
-              r[k.toLowerCase().replace(/[^a-z0-9]/g, '')] = row[k];
-            });
-
-            const date = r.date || r.createdat || r.timestamp || new Date().toISOString().slice(0, 10);
-            let rowBatchId = r.batchid || r.batch || activeBatchId;
-            const batchTag = r.tag || r.batchtag || r.batchname || r.batch;
-
-            if (batchTag && !currentBatches.some((b) => b.id === rowBatchId || b.tag === batchTag)) {
-              const newBatch: Batch = {
-                id: rowBatchId.startsWith('batch-') ? rowBatchId : `batch-${Date.now()}-${i}`,
-                tag: batchTag,
-                date: date,
-                status: (r.status as any) || 'Active',
-                createdAt: new Date().toISOString(),
-              };
-              currentBatches.push(newBatch);
-              rowBatchId = newBatch.id;
-              addedBatchesCount++;
-            } else if (batchTag) {
-              const matched = currentBatches.find((b) => b.tag === batchTag || b.id === rowBatchId);
-              if (matched) rowBatchId = matched.id;
-            }
-
-            const buyer = r.buyername || r.buyer || r.customer || r.name;
-            const partRaw = r.piggypart || r.part || r.item;
-            const kilosRaw = Number(r.kilossold || r.kilos || r.weight || r.kg || 0);
-            const ownerPrice = Number(r.ownerpriceperkg || r.ownerprice || r.price || 210);
-            const caretakerPrice = Number(r.caretakerpriceperkg || r.caretakerprice || r.caretakercomm || ownerPrice);
-            const statusRaw = (r.paymentstatus || r.status || r.payment || '').toUpperCase();
-            const paymentStatus: 'CASH' | 'DEBT' = statusRaw.includes('DEBT') || statusRaw.includes('CREDIT') || statusRaw.includes('UNPAID') ? 'DEBT' : 'CASH';
-
-            const categoryRaw = r.category || r.expensecategory;
-            const amountRaw = Number(r.amount || r.cost || r.total || r.totalamount || 0);
-
-            if (buyer || (partRaw && kilosRaw > 0)) {
-              let piggyPart: PiggyPart = 'Meat';
-              const pLower = (partRaw || '').toLowerCase();
-              if (pLower.includes('head')) piggyPart = 'Head';
-              else if (pLower.includes('liver')) piggyPart = 'Liver';
-              else if (pLower.includes('intestine')) piggyPart = 'Intestines';
-              else if (pLower.includes('foot') || pLower.includes('feet')) piggyPart = 'Foot';
-              else if (pLower.includes('other')) piggyPart = 'Others';
-              else if (pLower.includes('meat')) piggyPart = 'Meat';
-
-              const newSale: SaleEntry = {
-                id: r.id || `sale-${Date.now()}-${i}`,
-                batchId: rowBatchId || activeBatchId,
-                date: date,
-                buyerName: buyer || `Buyer ${i + 1}`,
-                piggyPart: piggyPart,
-                kilosSold: kilosRaw > 0 ? kilosRaw : 1.0,
-                ownerPricePerKg: ownerPrice,
-                caretakerPricePerKg: caretakerPrice,
-                paymentStatus: paymentStatus,
-                amountPaidToday: paymentStatus === 'CASH' ? ownerPrice * (kilosRaw || 1) : 0,
-                notes: r.notes || 'Imported via CSV',
-                createdAt: new Date().toISOString(),
-              };
-              currentSales.push(newSale);
-              addedSalesCount++;
-            } else if (categoryRaw || (r.description && amountRaw > 0)) {
-              let category: ExpenseCategory = 'Others';
-              const catLower = (categoryRaw || '').toLowerCase();
-              if (catLower.includes('feed')) category = 'Feeds';
-              else if (catLower.includes('labor') || catLower.includes('butcher')) category = 'Labor (Butcher)';
-              else if (catLower.includes('purga') || catLower.includes('med')) category = 'Purga';
-              else if (catLower.includes('pig') || catLower.includes('piggy')) category = 'Piggy';
-
-              const newExpense: ExpenseEntry = {
-                id: r.id || `exp-${Date.now()}-${i}`,
-                batchId: rowBatchId || activeBatchId,
-                date: date,
-                description: r.description || r.item || 'Piggery Expense',
-                category: category,
-                quantity: Number(r.quantity || r.qty || 1),
-                unit: r.unit || 'sacks',
-                amount: amountRaw,
-                createdAt: new Date().toISOString(),
-              };
-              currentExpenses.push(newExpense);
-              addedExpensesCount++;
-            }
-          }
-
-          for (const b of currentBatches) await savePiggeryBatch(b);
-          for (const s of currentSales) await savePiggerySale(s);
-          for (const e of currentExpenses) await savePiggeryExpense(e);
-          await savePiggeryActiveBatch(activeBatchId);
-
-          await saveSettingToFirestore('piggery_tracker_backup_state', {
-            batches: currentBatches,
-            sales: currentSales,
-            expenses: currentExpenses,
-            activeBatchId: activeBatchId,
-          });
-
-          if (callback) callback();
-          alert(`Successfully imported CSV data into Piggery Monitoring! (${addedSalesCount} sales, ${addedExpensesCount} expenses, ${addedBatchesCount} batches)`);
-          return;
         } else if (activeModule === 'os-factory') {
           await saveSettingToFirestore(`os_factory_csv_import_${Date.now()}`, {
             importedAt: new Date().toISOString(),
@@ -524,40 +328,6 @@ export async function importWorkspaceFile(
       const data = JSON.parse(content);
 
       let importedAny = false;
-
-      // Check if it's piggery tracker data (either standalone module export, nested, or top-level keys)
-      const piggeryPayload = data.piggeryTracker || (
-        (data.batches || data.sales || data.expenses) ? data : null
-      );
-
-      if (piggeryPayload) {
-        try {
-          if (Array.isArray(piggeryPayload.batches)) {
-            for (const b of piggeryPayload.batches) {
-              if (b && b.id) await savePiggeryBatch(b);
-            }
-            importedAny = true;
-          }
-          if (Array.isArray(piggeryPayload.sales)) {
-            for (const s of piggeryPayload.sales) {
-              if (s && s.id) await savePiggerySale(s);
-            }
-            importedAny = true;
-          }
-          if (Array.isArray(piggeryPayload.expenses)) {
-            for (const e of piggeryPayload.expenses) {
-              if (e && e.id) await savePiggeryExpense(e);
-            }
-            importedAny = true;
-          }
-          if (piggeryPayload.activeBatchId) {
-            await savePiggeryActiveBatch(piggeryPayload.activeBatchId);
-            importedAny = true;
-          }
-        } catch (err) {
-          console.error('Error saving piggery tracker import data:', err);
-        }
-      }
 
       // Check if it's a complete workspace payload or contains other modules
       if (data.publishingStudio) {

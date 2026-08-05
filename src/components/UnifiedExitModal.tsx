@@ -19,10 +19,6 @@ export const getModuleName = (module: AppModule): string => {
       return 'OS Factory';
     case 'personal-vault':
       return 'Personal Vault & Monitor';
-    case 'piggery-tracker':
-      return 'Piggery Monitoring & Settlement';
-    case 'sales-expenses':
-      return 'Sales & Expenses Monitoring App';
     default:
       return 'Workspace';
   }

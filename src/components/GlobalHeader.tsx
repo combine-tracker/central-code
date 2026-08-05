@@ -18,7 +18,6 @@ import {
   Sparkles,
   Layers,
   ShieldCheck,
-  PiggyBank,
   X,
 } from 'lucide-react';
 import { AppModule } from '../App';
@@ -164,24 +163,6 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
           color: 'text-rose-400',
           bgColor: 'bg-rose-500/10 border-rose-500/30',
         };
-      case 'piggery-tracker':
-        return {
-          title: 'Piggery Monitoring',
-          tag: 'Butchering & 50/50 Settlement',
-          icon: PiggyBank,
-          emoji: '🐷',
-          color: 'text-emerald-400',
-          bgColor: 'bg-emerald-500/10 border-emerald-500/30',
-        };
-      case 'sales-expenses':
-        return {
-          title: 'Sales & Expenses',
-          tag: 'Cash & Credit Monitoring',
-          icon: Layers,
-          emoji: '💰',
-          color: 'text-indigo-400',
-          bgColor: 'bg-indigo-500/10 border-indigo-500/30',
-        };
       default:
         return {
           title: 'Workspace',
@@ -244,7 +225,7 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
                   <p className="text-[11px] text-slate-400">Switch workspace module context</p>
                 </div>
                 <span className="text-[10px] bg-slate-800 text-slate-300 font-bold px-2 py-0.5 rounded-md">
-                  6 Modules
+                  4 Modules
                 </span>
               </div>
 
@@ -373,70 +354,6 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
                     </div>
                     <span className="text-[11px] text-slate-400 block truncate">
                       Isolated Vault, Credentials & Deactivation Monitor
-                    </span>
-                  </div>
-                </button>
-
-                {/* 5. Piggery Monitoring & Settlement */}
-                <button
-                  type="button"
-                  id="launcher-app-piggery-tracker-btn"
-                  onClick={() => {
-                    setActiveModule('piggery-tracker');
-                    setIsAppLauncherOpen(false);
-                  }}
-                  className={`w-full text-left p-2.5 rounded-xl flex items-center gap-3 transition-all cursor-pointer ${
-                    activeModule === 'piggery-tracker'
-                      ? 'bg-emerald-700/30 border border-emerald-500/50 text-white'
-                      : 'hover:bg-slate-800/80 text-slate-300 hover:text-white border border-transparent'
-                  }`}
-                >
-                  <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-600 to-green-800 flex items-center justify-center text-white font-bold shrink-0 shadow-xs">
-                    🐷
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-xs text-slate-100">Piggery Monitoring</span>
-                      {activeModule === 'piggery-tracker' && (
-                        <span className="text-[10px] font-bold text-emerald-400 bg-emerald-950 px-1.5 py-0.5 rounded-md border border-emerald-800">
-                          Active
-                        </span>
-                      )}
-                    </div>
-                    <span className="text-[11px] text-slate-400 block truncate">
-                      Butchering Batches, 50/50 Revenue Split & Debt Ledger
-                    </span>
-                  </div>
-                </button>
-
-                {/* 6. Sales & Expenses Monitoring */}
-                <button
-                  type="button"
-                  id="launcher-app-sales-expenses-btn"
-                  onClick={() => {
-                    setActiveModule('sales-expenses');
-                    setIsAppLauncherOpen(false);
-                  }}
-                  className={`w-full text-left p-2.5 rounded-xl flex items-center gap-3 transition-all cursor-pointer ${
-                    activeModule === 'sales-expenses'
-                      ? 'bg-indigo-600/20 border border-indigo-500/40 text-white'
-                      : 'hover:bg-slate-800/80 text-slate-300 hover:text-white border border-transparent'
-                  }`}
-                >
-                  <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-blue-700 flex items-center justify-center text-white font-bold shrink-0 shadow-xs">
-                    💰
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-xs text-slate-100">Sales & Expenses</span>
-                      {activeModule === 'sales-expenses' && (
-                        <span className="text-[10px] font-bold text-indigo-400 bg-indigo-950 px-1.5 py-0.5 rounded-md border border-indigo-800">
-                          Active
-                        </span>
-                      )}
-                    </div>
-                    <span className="text-[11px] text-slate-400 block truncate">
-                      Cash/Credit Monitoring, Utang Log & Monthly SOA
                     </span>
                   </div>
                 </button>

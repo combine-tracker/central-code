@@ -226,7 +226,7 @@ export const PWASettingsModal: React.FC<PWASettingsModalProps> = ({
             </div>
 
             <p className="text-[11px] text-slate-400 leading-relaxed">
-              All application data (Piggery Tracker, Sales & Expenses, Personal Vault, Digital Catalog) is saved directly in your Google Firestore Cloud Database in real time.
+              All application data (Sales & Expenses, Personal Vault, Digital Catalog, OS Factory) is saved directly in your Google Firestore Cloud Database in real time.
             </p>
 
             <div className="flex items-center justify-between p-3 rounded-xl bg-slate-900 border border-slate-800 text-xs">
